@@ -501,7 +501,10 @@ const ui = {
         try {
           if (b.device && !b.device.gatt.connected) { try { await b.connect(); return; } catch(e){ b.log("reconnect failed: "+e.message); } }
           await b.pick();
-        } catch(e){ b.busy = false; this.refresh(); this.setMeta(b, e.name === "NotFoundError" ? "No base selected." : e.message); b.log("connect: "+e.message); }
+        } catch(e){ b.busy = false; this.refresh(); const m = e.message || "";
+          this.setMeta(b, /adapter|globally disabled|not available/i.test(m)
+            ? "Bluetooth is blocked for this browser. Check the browser's Bluetooth / Nearby devices permission (in Brave, also brave://flags → Web Bluetooth)."
+            : e.name === "NotFoundError" ? "No base selected." : m); b.log("connect: "+e.message); }
       });
       el.querySelector("[data-act=disconnect]").addEventListener("click", async () => { await b.stop(); setTimeout(() => b.disconnect(), 200); });
     });
@@ -655,8 +658,9 @@ $("#btnClearLog").addEventListener("click", () => { logLines.length = 0; $("#log
     else if (!window.isSecureContext) html = `<div class="note warn"><b>This page must be opened over https.</b></div>`;
     else html = `<div class="note warn"><b>This browser can't use Bluetooth.</b> Use Chrome or Edge on Android, Windows or Mac. On iPhone, use Bluefy.</div>`;
     $$("[data-act=connect]").forEach(b => b.disabled = true);
-  } else if (navigator.bluetooth.getAvailability){
-    try { if (!(await navigator.bluetooth.getAvailability())) html = `<div class="note info">Bluetooth looks off on this device. Turn it on, then tap Connect.</div>`; } catch {}
+  } else if (isBrave){
+    // Brave exposes the API but can block it; getAvailability() is unreliable there, so just give the fix up front.
+    html = `<div class="note info"><b>Using Brave?</b> If Connect does nothing or says Bluetooth is unavailable: open <b>brave://flags</b>, set <b>Web Bluetooth</b> to <b>Enabled</b>, relaunch, and allow Brave's <b>Nearby devices</b> permission in Android settings.</div>`;
   }
   $("#browserNote").innerHTML = html;
 })();

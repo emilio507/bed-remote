@@ -83,6 +83,10 @@
   #hue { -webkit-appearance:none; appearance:none; height:22px; border-radius:11px; background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00); }
   #hue::-webkit-slider-thumb { -webkit-appearance:none; width:28px; height:28px; border-radius:50%; background:#fff; border:3px solid #0006; }
   #lightPreview { width:28px; height:28px; border-radius:50%; border:2px solid var(--line); flex:none; }
+  .info { width:100%; border-collapse:collapse; font-size:13px; margin-top:4px; }
+  .info th, .info td { text-align:left; padding:5px 6px; border-bottom:1px solid var(--line); vertical-align:top; overflow-wrap:anywhere; }
+  .info th { color:var(--mute); font-weight:500; width:34%; }
+  .info .diff { color:var(--warn); }
   .switch { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:6px 0; font-size:14px; }
   .switch input { width:22px; height:22px; accent-color:var(--acc); }
   #log { font:11px/1.35 ui-monospace,Menlo,monospace; color:var(--mute); max-height:220px; overflow:auto; white-space:pre-wrap; margin:8px 0 0; user-select:text; -webkit-user-select:text; }
@@ -228,6 +232,7 @@
   <h2>Settings</h2>
   <label class="switch"><span>Show all controls<br><span class="muted">Use this if a feature your bed has is missing.</span></span><input type="checkbox" id="showAll"></label>
   <label class="switch"><span>Vibrate on press</span><input type="checkbox" id="haptics" checked></label>
+  <div id="bedInfo" style="margin:4px 0 10px"></div>
   <div id="variantPickers"></div>
   <details style="margin-top:8px">
     <summary>Debug log</summary>
@@ -341,14 +346,16 @@ class Bed {
     try {
       const server = await this.device.gatt.connect();
       const getSvc = async u => { try { return await server.getPrimaryService(u); } catch { return null; } };
-      let mfr = "", model = "";
+      let mfr = "", model = "", fw = "", hw = "", sw = "";
       try {
         const dis = await server.getPrimaryService("device_information");
         const rd = async c => { try { return new TextDecoder().decode(await (await dis.getCharacteristic(c)).readValue()).trim(); } catch { return ""; } };
         mfr = await rd("manufacturer_name_string"); model = await rd("model_number_string");
+        fw = await rd("firmware_revision_string"); hw = await rd("hardware_revision_string"); sw = await rd("software_revision_string");
       } catch {}
       const name = this.device.name || "";
-      this.log(`device "${name}" mfr="${mfr}" model="${model}"`);
+      this.info = { name, mfr, model, fw, hw, sw };
+      this.log(`device "${name}" mfr="${mfr}" model="${model}" fw="${fw}" hw="${hw}" sw="${sw}"`);
 
       this.svc = null; this.chars = {}; this.notifyChr = null;
       for (const [fam, uuid] of [["nus",NUS_SVC],["okin",OKIN_SVC],["ffe5",FFE5_SVC]]){
@@ -504,6 +511,7 @@ const ui = {
       <div class="bed" data-slot="${b.slot}">
         <div class="hd"><span class="dot"></span><input class="name" value="${b.name.replace(/"/g,"&quot;")}" maxlength="16" aria-label="Bed name"></div>
         <div class="meta"></div>
+        <div class="meta fw" style="margin-top:-4px"></div>
         <div class="mini"><span>Head</span><div class="bar"><i data-b="head"></i></div><span data-n="head">–</span></div>
         <div class="mini"><span>Foot</span><div class="bar"><i data-b="foot"></i></div><span data-n="foot">–</span></div>
         <button class="small primary" data-act="connect">Connect</button>
@@ -536,6 +544,18 @@ const ui = {
     });
   },
   el(b){ return document.querySelector(`.bed[data-slot="${b.slot}"]`); },
+  renderInfo(){
+    const have = beds.filter(b => b.info);
+    if (!have.length){ $("#bedInfo").innerHTML = ""; return; }
+    const esc = v => String(v || "—").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+    const rows = [["Device","name"],["Maker","mfr"],["Model","model"],["Firmware","fw"],["Software","sw"],["Hardware","hw"]]
+      .filter(([, k]) => have.some(b => b.info[k]));
+    const differs = k => have.length === 2 && have[0].info[k] && have[1].info[k] && have[0].info[k] !== have[1].info[k];
+    $("#bedInfo").innerHTML = `<h2 style="margin:6px 0 4px">Bed info</h2><table class="info">
+      <tr><th></th>${have.map(b => `<th style="color:var(--fg)">${esc(b.name)}</th>`).join("")}</tr>
+      ${rows.map(([lbl, k]) => `<tr><th>${lbl}</th>${have.map(b => `<td class="${differs(k) && k !== "name" ? "diff" : ""}">${esc(b.info[k])}</td>`).join("")}</tr>`).join("")}
+    </table>${["fw","sw","hw"].some(k => differs(k)) ? `<p class="muted" style="margin:6px 0 0">Highlighted values differ between your bases. The official app may have an update for one of them.</p>` : ""}`;
+  },
   setMeta(b, t){ this.el(b).querySelector(".meta").textContent = t; },
   showPos(b){
     const el = this.el(b);
@@ -571,6 +591,8 @@ const ui = {
       else if (!b.busy && b.device) this.setMeta(b, "Disconnected");
       else if (!b.busy && !el.querySelector(".meta").textContent) this.setMeta(b, "Not connected");
       const vn = $(`[data-vname="${b.slot}"]`); if (vn) vn.textContent = b.name;
+      const ver = b.info?.fw || b.info?.sw;
+      el.querySelector(".fw").textContent = b.connected && ver ? "Firmware " + ver : "";
     });
 
     $$("#target button").forEach(btn => {
@@ -593,6 +615,7 @@ const ui = {
     $("#controls").hidden = $("#ctlHeader").hidden = $("#stopbar").hidden = conn.length === 0;
     $("#howto").hidden = conn.length > 0;
     $("#browserNote").hidden = conn.length > 0;
+    this.renderInfo();
     this.fillSliders(displayBed());
     if (typeof showLight === "function") showLight();
   },

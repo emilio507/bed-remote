@@ -248,7 +248,7 @@
   Open source · <a href="https://github.com/emilio507/bed-remote" target="_blank" rel="noopener">GitHub</a> · Not affiliated with any bed maker. Use at your own risk.
 </footer>
 
-<div class="stopbar" id="stopbar" hidden><button id="btnStop">■ STOP</button></div>
+<div class="stopbar" id="stopbar" hidden><button id="btnStop" aria-label="Stop all motors and massage">■ STOP ALL</button></div>
 
 <script>
 "use strict";
@@ -654,7 +654,15 @@ document.addEventListener("visibilitychange", () => {
   beds.forEach(b => { if (b.device && !b.connected && !b.userClosed && !b.busy && !b.retrying) b.connect().catch(e => b.log("resume reconnect failed: "+e.message)); });
 });
 
-$("#btnStop").addEventListener("click", () => { endHold(false); buzz(40); connectedBeds().forEach(b => b.stop()); });
+// STOP: halt motors and turn massage off on every connected bed (lights are left alone).
+$("#btnStop").addEventListener("click", async () => {
+  endHold(false); buzz(40);
+  await Promise.all(connectedBeds().map(async b => {
+    await b.stop();
+    if (b.feats.includes("massage")) { await sleep(80); await b.cmd("massageOff"); }
+    await sleep(80); await b.stop();
+  }));
+});
 $$("[data-preset]").forEach(btn => btn.addEventListener("click", () => { buzz(); targets().forEach(b => b.preset(btn.dataset.preset)); }));
 
 async function saveMem(slot, btn){

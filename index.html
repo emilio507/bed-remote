@@ -10,15 +10,15 @@
 <style>
   :root { --bg:#0f1115; --card:#181b22; --card2:#1e222b; --line:#2a2f3a; --fg:#eef0f3; --mute:#8d94a0; --acc:#6ea8fe; --accd:#0b1020; --warn:#f0b35b; --bad:#ef5b5b; --ok:#5fd08a; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html,body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+  html,body { overflow-x:hidden; margin:0; background:var(--bg); color:var(--fg); font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
   body { max-width:560px; margin:0 auto; padding:0 12px calc(96px + env(safe-area-inset-bottom)); user-select:none; -webkit-user-select:none; }
   header { position:sticky; top:0; z-index:5; background:var(--bg); padding:calc(10px + env(safe-area-inset-top)) 0 10px; }
   .titlebar { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
   h1 { font-size:20px; margin:0; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px; margin-bottom:12px; }
   .card h2 { font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--mute); margin:0 0 10px; font-weight:600; }
-  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-  .grid3 { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+  .grid2 { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+  .grid3 { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
   button { appearance:none; border:1px solid var(--line); background:var(--card2); color:var(--fg); border-radius:12px; padding:14px 10px; font:inherit; font-weight:600; touch-action:manipulation; cursor:pointer; }
   button:active, button.held { background:var(--acc); color:var(--accd); border-color:var(--acc); }
   button.primary { background:var(--acc); color:var(--accd); border-color:var(--acc); }
@@ -28,28 +28,28 @@
   .icon-btn { padding:8px 12px; font-size:14px; }
 
   /* Bed cards */
-  .beds { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-  .bed { border:1px solid var(--line); border-radius:14px; padding:10px; background:#14171d; }
+  .beds { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px; }
+  .bed { min-width:0; border:1px solid var(--line); border-radius:14px; padding:10px; background:#14171d; }
   .bed.sel { border-color:var(--acc); box-shadow:0 0 0 1px var(--acc) inset; }
   .bed .hd { display:flex; align-items:center; gap:8px; margin-bottom:4px; }
   .bed input.name { flex:1; min-width:0; background:transparent; border:none; color:var(--fg); font:inherit; font-weight:700; padding:0; user-select:text; -webkit-user-select:text; }
   .dot { width:10px; height:10px; border-radius:50%; background:#555b66; flex:none; }
   .dot.on { background:var(--ok); }
   .dot.busy { background:var(--warn); }
-  .meta { font-size:12px; color:var(--mute); min-height:16px; margin-bottom:6px; word-break:break-word; }
+  .meta { font-size:12px; color:var(--mute); min-height:16px; margin-bottom:6px; overflow-wrap:anywhere; }
   .mini { display:grid; grid-template-columns:40px 1fr 34px; gap:6px; align-items:center; font-size:11px; color:var(--mute); margin-top:3px; }
   .bar { height:6px; background:#262b36; border-radius:3px; overflow:hidden; }
   .bar i { display:block; height:100%; width:0; background:var(--acc); transition:width .25s; }
   .bed button { width:100%; margin-top:8px; }
 
   /* Target selector */
-  .seg { display:grid; grid-template-columns:1fr 1fr 1fr; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:4px; gap:4px; }
+  .seg { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); background:var(--card); border:1px solid var(--line); border-radius:14px; padding:4px; gap:4px; }
   .seg button { border:none; background:transparent; padding:11px 6px; border-radius:10px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .seg button.on { background:var(--acc); color:var(--accd); }
 
   /* Tabs */
   .tabs { display:flex; gap:6px; margin-top:10px; }
-  .tabs button { flex:1; padding:10px 6px; font-size:14px; background:transparent; }
+  .tabs button { flex:1; min-width:0; padding:10px 6px; font-size:14px; background:transparent; }
   .tabs button.on { background:var(--card2); border-color:var(--acc); color:var(--acc); }
 
   /* Presets */
@@ -57,7 +57,7 @@
   .preset .ic { font-size:22px; line-height:1; }
 
   /* Motor rows */
-  .motor { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px; }
+  .motor { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-bottom:12px; }
   .motor .lbl { grid-column:1 / -1; font-size:13px; color:var(--mute); margin-bottom:-4px; }
   .motor button { padding:20px 10px; font-size:18px; }
 
@@ -317,13 +317,14 @@ class Bed {
       optionalServices: [NUS_SVC, OKIN_SVC, FFE5_SVC, "device_information"],
     });
     if (beds.some(b => b !== this && b.device?.id === dev.id)) throw new Error("That base is already connected on the other card.");
-    this.device = dev;
+    this.device = dev; this.userClosed = false;
+    store.set("dev_"+this.slot, { id: dev.id, name: dev.name || "" });
     dev.addEventListener("gattserverdisconnected", () => this.onDisconnected());
     await this.connect();
   }
 
   async connect(){
-    this.busy = true; ui.refresh(); ui.setMeta(this, "Connecting…");
+    this.busy = true; this.userClosed = false; ui.refresh(); ui.setMeta(this, "Connecting…");
     try {
       const server = await this.device.gatt.connect();
       const getSvc = async u => { try { return await server.getPrimaryService(u); } catch { return null; } };
@@ -372,8 +373,19 @@ class Bed {
     } finally { this.busy = false; ui.refresh(); }
   }
 
-  disconnect(){ try { this.device?.gatt.disconnect(); } catch {} }
-  onDisconnected(){ this.writeChr = this.notifyChr = null; this.log("disconnected"); ui.refresh(); }
+  disconnect(){ this.userClosed = true; try { this.device?.gatt.disconnect(); } catch {} }
+  async onDisconnected(){
+    this.writeChr = this.notifyChr = null; this.log("disconnected"); ui.refresh();
+    if (this.userClosed || this.retrying) return;
+    // Connection dropped on its own (screen off, out of range): try to get it back.
+    this.retrying = true;
+    for (const wait of [500, 1500, 4000, 8000]){
+      await sleep(wait);
+      if (this.connected || this.userClosed) break;
+      try { this.log("reconnecting…"); await this.connect(); break; } catch(e){ this.log("reconnect failed: "+e.message); }
+    }
+    this.retrying = false; ui.refresh();
+  }
 
   write(bytes, withResponse=false){
     if (!this.writeChr || !bytes) return Promise.resolve();
@@ -464,6 +476,7 @@ class Bed {
   starRaw(bytes){ if (this.variant === "BOX25_STAR") return this.write(bytes); this.log("not supported on "+this.variant); }
 }
 
+const shortName = n => !n ? "Connected" : n.length > 10 ? "…" + n.slice(-4) : n;
 const beds = [new Bed("A"), new Bed("B")];
 let target = store.get("target", "both");
 let tab = "move";
@@ -541,7 +554,7 @@ const ui = {
       el.querySelector("[data-act=connect]").textContent = b.device && !b.connected ? "Reconnect" : "Connect";
       el.querySelector("[data-act=disconnect]").hidden = !b.connected;
       el.classList.toggle("sel", b.connected && targets().includes(b));
-      if (b.connected) this.setMeta(b, `${b.device.name || "Connected"} · ${VARIANTS[b.variant].label}`);
+      if (b.connected) this.setMeta(b, `${shortName(b.device.name)} · ${VARIANTS[b.variant].label.replace(/^BOX\d+ /,'')}`);
       else if (!b.busy && b.device) this.setMeta(b, "Disconnected");
       else if (!b.busy && !el.querySelector(".meta").textContent) this.setMeta(b, "Not connected");
       const vn = $(`[data-vname="${b.slot}"]`); if (vn) vn.textContent = b.name;
@@ -566,6 +579,7 @@ const ui = {
 
     $("#controls").hidden = $("#ctlHeader").hidden = $("#stopbar").hidden = conn.length === 0;
     $("#howto").hidden = conn.length > 0;
+    $("#browserNote").hidden = conn.length > 0;
     this.fillSliders(displayBed());
   },
 };
@@ -598,7 +612,10 @@ $$("[data-hold]").forEach(btn => {
   ["pointerup","pointercancel","lostpointercapture"].forEach(t => btn.addEventListener(t, () => endHold(true)));
   btn.addEventListener("contextmenu", e => e.preventDefault());
 });
-document.addEventListener("visibilitychange", () => { if (document.hidden) endHold(true); });
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { endHold(true); return; }
+  beds.forEach(b => { if (b.device && !b.connected && !b.userClosed && !b.busy && !b.retrying) b.connect().catch(e => b.log("resume reconnect failed: "+e.message)); });
+});
 
 $("#btnStop").addEventListener("click", () => { endHold(false); buzz(40); connectedBeds().forEach(b => b.stop()); });
 $$("[data-preset]").forEach(btn => btn.addEventListener("click", () => { buzz(); targets().forEach(b => b.preset(btn.dataset.preset)); }));
@@ -666,6 +683,19 @@ $("#btnClearLog").addEventListener("click", () => { logLines.length = 0; $("#log
 })();
 
 ui.build(); ui.refresh();
+(async function restore(){
+  if (!navigator.bluetooth?.getDevices) return;
+  let known = [];
+  try { known = await navigator.bluetooth.getDevices(); } catch { return; }
+  for (const b of beds){
+    const saved = store.get("dev_"+b.slot, null);
+    const dev = saved && known.find(d => d.id === saved.id);
+    if (!dev || b.device) continue;
+    b.device = dev; b.userClosed = false;
+    dev.addEventListener("gattserverdisconnected", () => b.onDisconnected());
+    b.connect().catch(e => { b.log("auto-connect failed: "+e.message); ui.refresh(); });
+  }
+})();
 </script>
 </body>
 </html>

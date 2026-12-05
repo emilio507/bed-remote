@@ -594,6 +594,7 @@ const ui = {
     $("#howto").hidden = conn.length > 0;
     $("#browserNote").hidden = conn.length > 0;
     this.fillSliders(displayBed());
+    if (typeof showLight === "function") showLight();
   },
 };
 
@@ -670,28 +671,35 @@ const SWATCHES = [
   ["Amber", [255,120,0]], ["Yellow", [255,220,0]], ["Green", [0,255,40]], ["Teal", [0,255,170]],
   ["Cyan", [0,200,255]], ["Blue", [0,40,255]], ["Purple", [150,0,255]], ["Pink", [255,0,140]],
 ];
-const light = store.get("light", { rgb:[255,147,41], pct:100, fine:true });
+// Each bed keeps its own light settings. With "Both" selected, edits apply to both
+// and the controls show the first bed's values.
+const LIGHT_DEFAULT = { rgb:[255,147,41], pct:100, fine:true };
+const lights = Object.fromEntries(["A","B"].map(k => [k, { ...LIGHT_DEFAULT, ...store.get("light_"+k, store.get("light", {})) }]));
+const curLight = () => lights[targets()[0]?.slot || "A"];
+function editLight(fn){ (targets().length ? targets() : [beds[0]]).forEach(b => fn(lights[b.slot])); }
 const hsvToRgb = (h, s=1, v=1) => {
   const f = n => { const k = (n + h/60) % 6; return Math.round(255 * (v - v*s*Math.max(0, Math.min(k, 4-k, 1)))); };
   return [f(5), f(3), f(1)];
 };
 const toHex = rgb => "#" + rgb.map(x => x.toString(16).padStart(2,"0")).join("");
 function sendLight(){
-  const { rgb, pct, fine } = light;
+  targets().forEach(b => sendLightTo(b));
+}
+function sendLightTo(b){
+  const L = lights[b.slot]; store.set("light_"+b.slot, L);
+  const { rgb, pct, fine } = L;
   // Hardware has 6 brightness levels. With smooth dimming, keep the hardware at max
   // and scale the color itself, giving ~100 steps (the bottom end is gamma-curved so it stays usable).
   const level = fine ? 6 : Math.max(1, Math.ceil(pct / 100 * 6));
   const scale = fine ? Math.pow(pct / 100, 1.8) : 1;
   const out = rgb.map(c => Math.max(c ? 1 : 0, Math.round(c * scale)));
-  targets().forEach(b => {
-    if (!b.has("brightness") && !b.has("rgb")) return;
-    b.starRaw([0x5A,0xE0,0x04,0x00,level,0x00,0x00,0xA5]);
-    if (b.has("rgb")) b.starRaw([0x5A,0xE0,0x04,0x02,...out,0xA5]);
-  });
-  store.set("light", light);
+  if (!b.has("brightness") && !b.has("rgb")) return;
+  b.starRaw([0x5A,0xE0,0x04,0x00,level,0x00,0x00,0xA5]);
+  if (b.has("rgb")) b.starRaw([0x5A,0xE0,0x04,0x02,...out,0xA5]);
 }
 const sendLightLive = throttle(sendLight, 120);
 function showLight(){
+  const light = curLight();
   $("#vBright").textContent = light.pct + "%";
   $("#bright").value = light.pct;
   $("#fineDim").checked = light.fine;
@@ -701,17 +709,17 @@ function showLight(){
 }
 $("#swatches").innerHTML = SWATCHES.map(([n, c]) => `<button title="${n}" aria-label="${n}" data-rgb="${c.join(",")}" style="background:${toHex(c)}"></button>`).join("");
 $$("#swatches button").forEach(btn => btn.addEventListener("click", () => {
-  light.rgb = btn.dataset.rgb.split(",").map(Number); buzz(); showLight(); sendLight();
+  const c = btn.dataset.rgb.split(",").map(Number); editLight(L => L.rgb = c); buzz(); showLight(); sendLight();
 }));
-$("#hue").addEventListener("input", e => { light.rgb = hsvToRgb(+e.target.value); showLight(); sendLightLive(); });
+$("#hue").addEventListener("input", e => { const c = hsvToRgb(+e.target.value); editLight(L => L.rgb = c); showLight(); sendLightLive(); });
 $("#hue").addEventListener("change", () => sendLightLive.flush());
 $("#color").addEventListener("input", e => {
-  const h = e.target.value; light.rgb = [1,3,5].map(i => parseInt(h.slice(i,i+2),16)); showLight(); sendLightLive();
+  const h = e.target.value, c = [1,3,5].map(i => parseInt(h.slice(i,i+2),16)); editLight(L => L.rgb = c); showLight(); sendLightLive();
 });
 $("#color").addEventListener("change", () => sendLightLive.flush());
-$("#bright").addEventListener("input", e => { light.pct = +e.target.value; showLight(); sendLightLive(); });
+$("#bright").addEventListener("input", e => { const v = +e.target.value; editLight(L => L.pct = v); showLight(); sendLightLive(); });
 $("#bright").addEventListener("change", () => sendLightLive.flush());
-$("#fineDim").addEventListener("change", e => { light.fine = e.target.checked; showLight(); sendLight(); });
+$("#fineDim").addEventListener("change", e => { const v = e.target.checked; editLight(L => L.fine = v); showLight(); sendLight(); });
 showLight();
 
 // Settings

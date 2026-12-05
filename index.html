@@ -194,10 +194,18 @@
           <button data-cmd="massage3">Wave 3</button>
         </div>
         <h2 style="margin-top:16px">Intensity</h2>
+        <p class="muted" style="margin:0 0 10px">Works with any wave. Sliders set an exact level (0 = off, 7 = max).</p>
+        <div class="pos"><span>Head</span><input type="range" min="0" max="7" value="4" id="mHead"><b id="vmHead">4</b></div>
+        <div class="pos"><span>Foot</span><input type="range" min="0" max="7" value="4" id="mFoot"><b id="vmFoot">4</b></div>
         <div class="grid2">
-          <button data-cmd="headPlus">Head +</button><button data-cmd="headMinus">Head −</button>
-          <button data-cmd="footPlus">Foot +</button><button data-cmd="footMinus">Foot −</button>
+          <button data-cmd="allPlus">All +</button><button data-cmd="allMinus">All −</button>
         </div>
+        <details style="margin-top:10px"><summary>Step buttons</summary>
+          <div class="grid2" style="margin-top:8px">
+            <button data-cmd="headPlus">Head +</button><button data-cmd="headMinus">Head −</button>
+            <button data-cmd="footPlus">Foot +</button><button data-cmd="footMinus">Foot −</button>
+          </div>
+        </details>
         <h2 style="margin-top:16px">Timer</h2>
         <div class="grid3">
           <button data-timer="1">10 min</button><button data-timer="2">20 min</button><button data-timer="3">30 min</button>
@@ -294,7 +302,8 @@ const STAR = {
   presets:{ flat:0x10, zerog:0x13, antisnore:0x16, lounge:0x17, mem1:0x1A, mem2:0x1B },
   cmds:{ lightOn:[0x30,0x73], lightOff:[0x30,0x74], massage1:[0x30,0x52], massage2:[0x30,0x53], massage3:[0x30,0x54],
          massageCycle:[0x30,0x5A], massageOff:[0x30,0x6F], // Massage head/foot zones are swapped vs. the community docs on real Sleepy's Elite (Star25…) bases.
-         headPlus:[0x30,0x62], headMinus:[0x30,0x63], footPlus:[0x30,0x60], footMinus:[0x30,0x61] },
+         headPlus:[0x30,0x62], headMinus:[0x30,0x63], footPlus:[0x30,0x60], footMinus:[0x30,0x61],
+         allPlus:[0x40,0x60], allMinus:[0x40,0x61] },
 };
 const CB25 = {
   f: k => [0x05,0x02,...be32(k),0x00],
@@ -618,7 +627,7 @@ const ui = {
     $("#browserNote").hidden = conn.length > 0;
     this.renderInfo();
     this.fillSliders(displayBed());
-    if (typeof showLight === "function") showLight();
+    if (typeof showLight === "function") { showLight(); showMassage(); }
   },
 };
 
@@ -689,6 +698,28 @@ $("#btnMatch").addEventListener("click", () => {
 
 $$("[data-cmd]").forEach(btn => btn.addEventListener("click", () => { buzz(); targets().forEach(b => b.cmd(btn.dataset.cmd)); }));
 $$("[data-timer]").forEach(btn => btn.addEventListener("click", () => targets().forEach(b => b.starRaw([0x5A,0xE0,0x04,0x07,+btn.dataset.timer,0x00,0x00,0xA5]))));
+// ---------- Massage intensity sliders (per bed) ----------
+// Combined intensity frame: 5A E0 04 06 [zone1] [zone2] 00 A5, levels 0-7 encoded as 0, 2..8.
+// Zone order follows the same head/foot swap seen on real Sleepy's Elite bases (foot byte first).
+const mass = Object.fromEntries(["A","B"].map(k => [k, store.get("massage_"+k, { head:4, foot:4 })]));
+const enc = l => l === 0 ? 0 : l + 1;
+function sendMassage(){
+  targets().forEach(b => {
+    const m = mass[b.slot]; store.set("massage_"+b.slot, m);
+    b.starRaw([0x5A,0xE0,0x04,0x06,enc(m.foot),enc(m.head),0x00,0xA5]);
+  });
+}
+function showMassage(){
+  const m = mass[targets()[0]?.slot || "A"];
+  $("#mHead").value = m.head; $("#vmHead").textContent = m.head;
+  $("#mFoot").value = m.foot; $("#vmFoot").textContent = m.foot;
+}
+[["#mHead","head"],["#mFoot","foot"]].forEach(([id, zone]) => {
+  const el = $(id);
+  el.addEventListener("input", () => { const v = +el.value; targets().forEach(b => mass[b.slot][zone] = v); showMassage(); sendMassageLive(); });
+  el.addEventListener("change", () => sendMassageLive.flush());
+});
+
 // ---------- Light: live color + brightness ----------
 // Sends at most every 120 ms while a slider moves, plus a final send on release.
 function throttle(fn, ms){
@@ -730,6 +761,7 @@ function sendLightTo(b){
   if (b.has("rgb")) b.starRaw([0x5A,0xE0,0x04,0x02,...out,0xA5]);
 }
 const sendLightLive = throttle(sendLight, 120);
+const sendMassageLive = throttle(sendMassage, 150);
 function showLight(){
   const light = curLight();
   $("#vBright").textContent = light.pct + "%";
@@ -752,7 +784,7 @@ $("#color").addEventListener("change", () => sendLightLive.flush());
 $("#bright").addEventListener("input", e => { const v = +e.target.value; editLight(L => L.pct = v); showLight(); sendLightLive(); });
 $("#bright").addEventListener("change", () => sendLightLive.flush());
 $("#fineDim").addEventListener("change", e => { const v = e.target.checked; editLight(L => L.fine = v); showLight(); sendLight(); });
-showLight();
+showLight(); showMassage();
 
 // Settings
 $("#btnSettings").addEventListener("click", () => { const s = $("#settings"); s.hidden = !s.hidden; if (!s.hidden) s.scrollIntoView({behavior:"smooth"}); });

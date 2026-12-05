@@ -5,149 +5,242 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f1115">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="description" content="Free, open-source Bluetooth remote for adjustable bed bases. Works in your browser, no app or account needed.">
 <title>Bed Remote</title>
 <style>
-  :root { --bg:#0f1115; --card:#181b22; --line:#262a33; --fg:#e8eaed; --mute:#8b919c; --acc:#6ea8fe; --accB:#c792ea; --warn:#f0b35b; --bad:#ef6b6b; --ok:#5fd08a; }
+  :root { --bg:#0f1115; --card:#181b22; --card2:#1e222b; --line:#2a2f3a; --fg:#eef0f3; --mute:#8d94a0; --acc:#6ea8fe; --accd:#0b1020; --warn:#f0b35b; --bad:#ef5b5b; --ok:#5fd08a; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html,body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
-  body { padding:12px 12px calc(24px + env(safe-area-inset-bottom)); max-width:560px; margin:0 auto; user-select:none; -webkit-user-select:none; }
-  h1 { font-size:18px; margin:4px 0 12px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px; margin-bottom:12px; }
+  html,body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+  body { max-width:560px; margin:0 auto; padding:0 12px calc(96px + env(safe-area-inset-bottom)); user-select:none; -webkit-user-select:none; }
+  header { position:sticky; top:0; z-index:5; background:var(--bg); padding:calc(10px + env(safe-area-inset-top)) 0 10px; }
+  .titlebar { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+  h1 { font-size:20px; margin:0; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px; margin-bottom:12px; }
   .card h2 { font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--mute); margin:0 0 10px; font-weight:600; }
-  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
-  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-  .grid3 { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
-  button { appearance:none; border:1px solid var(--line); background:#20242d; color:var(--fg); border-radius:10px; padding:14px 10px; font:inherit; font-weight:600; touch-action:manipulation; }
-  button:active, button.held { background:var(--acc); color:#0b1020; border-color:var(--acc); }
-  button.primary { background:var(--acc); color:#0b1020; border-color:var(--acc); }
-  button.small { padding:8px 10px; font-size:13px; }
-  button.stop { background:var(--bad); color:#fff; border-color:var(--bad); }
-  button:disabled { opacity:.4; }
-  .beds { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-  .bed { border:1px solid var(--line); border-radius:12px; padding:10px; background:#14171d; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .grid3 { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+  button { appearance:none; border:1px solid var(--line); background:var(--card2); color:var(--fg); border-radius:12px; padding:14px 10px; font:inherit; font-weight:600; touch-action:manipulation; cursor:pointer; }
+  button:active, button.held { background:var(--acc); color:var(--accd); border-color:var(--acc); }
+  button.primary { background:var(--acc); color:var(--accd); border-color:var(--acc); }
+  button.ghost { background:transparent; }
+  button.small { padding:9px 12px; font-size:14px; }
+  button:disabled { opacity:.35; }
+  .icon-btn { padding:8px 12px; font-size:14px; }
+
+  /* Bed cards */
+  .beds { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .bed { border:1px solid var(--line); border-radius:14px; padding:10px; background:#14171d; }
   .bed.sel { border-color:var(--acc); box-shadow:0 0 0 1px var(--acc) inset; }
-  .bed .hd { display:flex; align-items:center; gap:6px; margin-bottom:6px; }
+  .bed .hd { display:flex; align-items:center; gap:8px; margin-bottom:4px; }
   .bed input.name { flex:1; min-width:0; background:transparent; border:none; color:var(--fg); font:inherit; font-weight:700; padding:0; user-select:text; -webkit-user-select:text; }
-  .dot { width:9px; height:9px; border-radius:50%; background:var(--bad); flex:none; }
+  .dot { width:10px; height:10px; border-radius:50%; background:#555b66; flex:none; }
   .dot.on { background:var(--ok); }
-  .meta { font-size:11px; color:var(--mute); min-height:15px; margin-bottom:6px; word-break:break-all; }
-  .mini { display:grid; grid-template-columns:44px 1fr 32px; gap:6px; align-items:center; font-size:11px; color:var(--mute); }
-  .bar { height:6px; background:#252a34; border-radius:3px; overflow:hidden; }
+  .dot.busy { background:var(--warn); }
+  .meta { font-size:12px; color:var(--mute); min-height:16px; margin-bottom:6px; word-break:break-word; }
+  .mini { display:grid; grid-template-columns:40px 1fr 34px; gap:6px; align-items:center; font-size:11px; color:var(--mute); margin-top:3px; }
+  .bar { height:6px; background:#262b36; border-radius:3px; overflow:hidden; }
   .bar i { display:block; height:100%; width:0; background:var(--acc); transition:width .25s; }
-  .seg { display:grid; grid-template-columns:1fr 1fr 1fr; background:#14171d; border:1px solid var(--line); border-radius:12px; padding:4px; gap:4px; }
-  .seg button { border:none; background:transparent; padding:12px 6px; }
-  .seg button.on { background:var(--acc); color:#0b1020; }
-  .seg button:disabled { opacity:.35; }
-  .motor { display:grid; grid-template-columns:78px 1fr 1fr; gap:8px; align-items:center; margin-bottom:8px; }
-  .motor span { color:var(--mute); font-size:13px; }
-  .pos { display:grid; grid-template-columns:70px 1fr 44px; gap:8px; align-items:center; margin-bottom:10px; font-size:13px; }
-  input[type=range] { width:100%; accent-color:var(--acc); }
-  input[type=color] { width:52px; height:44px; border:none; background:none; padding:0; }
-  select { background:#20242d; color:var(--fg); border:1px solid var(--line); border-radius:8px; padding:6px; font:inherit; font-size:12px; max-width:100%; }
+  .bed button { width:100%; margin-top:8px; }
+
+  /* Target selector */
+  .seg { display:grid; grid-template-columns:1fr 1fr 1fr; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:4px; gap:4px; }
+  .seg button { border:none; background:transparent; padding:11px 6px; border-radius:10px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .seg button.on { background:var(--acc); color:var(--accd); }
+
+  /* Tabs */
+  .tabs { display:flex; gap:6px; margin-top:10px; }
+  .tabs button { flex:1; padding:10px 6px; font-size:14px; background:transparent; }
+  .tabs button.on { background:var(--card2); border-color:var(--acc); color:var(--acc); }
+
+  /* Presets */
+  .preset { display:flex; flex-direction:column; align-items:center; gap:4px; padding:14px 6px; font-size:14px; }
+  .preset .ic { font-size:22px; line-height:1; }
+
+  /* Motor rows */
+  .motor { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px; }
+  .motor .lbl { grid-column:1 / -1; font-size:13px; color:var(--mute); margin-bottom:-4px; }
+  .motor button { padding:20px 10px; font-size:18px; }
+
+  .pos { display:grid; grid-template-columns:64px 1fr 48px; gap:10px; align-items:center; margin-bottom:12px; font-size:14px; }
+  input[type=range] { width:100%; accent-color:var(--acc); height:28px; }
+  input[type=color] { width:56px; height:44px; border:none; background:none; padding:0; }
+  select { background:var(--card2); color:var(--fg); border:1px solid var(--line); border-radius:8px; padding:8px; font:inherit; font-size:13px; width:100%; }
   .muted { color:var(--mute); font-size:13px; }
-  .warn { color:var(--warn); font-size:13px; }
-  #log { font:11px/1.35 ui-monospace,Menlo,monospace; color:var(--mute); max-height:200px; overflow:auto; white-space:pre-wrap; margin:0; }
+  .note { border-radius:12px; padding:10px 12px; font-size:14px; margin-bottom:12px; }
+  .note.warn { background:#2a2210; border:1px solid #5a4614; color:#f6d28f; }
+  .note.info { background:#132034; border:1px solid #23406a; color:#b8d4ff; }
+  .note b { color:inherit; }
+  ol.steps { margin:6px 0 0; padding-left:20px; color:var(--mute); font-size:14px; }
+  ol.steps li { margin-bottom:4px; }
+
+  /* Sticky STOP */
+  .stopbar { position:fixed; left:0; right:0; bottom:0; z-index:6; padding:10px 12px calc(10px + env(safe-area-inset-bottom)); background:linear-gradient(transparent, var(--bg) 30%); }
+  .stopbar button { display:block; width:100%; max-width:536px; margin:0 auto; background:var(--bad); border-color:var(--bad); color:#fff; font-size:18px; padding:16px; border-radius:14px; }
+
+  .switch { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:6px 0; font-size:14px; }
+  .switch input { width:22px; height:22px; accent-color:var(--acc); }
+  #log { font:11px/1.35 ui-monospace,Menlo,monospace; color:var(--mute); max-height:220px; overflow:auto; white-space:pre-wrap; margin:8px 0 0; user-select:text; -webkit-user-select:text; }
+  details summary { cursor:pointer; color:var(--mute); font-size:14px; padding:4px 0; }
   [hidden] { display:none !important; }
-  details summary { cursor:pointer; color:var(--mute); font-size:13px; }
+  footer { text-align:center; color:var(--mute); font-size:12px; margin:18px 0 0; }
+  footer a { color:var(--mute); }
 </style>
 </head>
 <body>
-<h1>Bed Remote</h1>
 
-<div class="card">
-  <div class="beds" id="beds"></div>
-  <p class="warn" id="noBle" hidden style="margin:10px 0 0">This browser has no Web Bluetooth. Use Chrome on Android or desktop, or the Bluefy browser on iPhone. The page must be served over HTTPS.</p>
-  <p class="muted" id="hint" style="margin:10px 0 0">Connect each base. Tap a name to rename it.</p>
-</div>
-
-<div id="controls" hidden>
-  <div class="card">
+<header>
+  <div class="titlebar">
+    <h1>Bed Remote</h1>
+    <button class="icon-btn ghost" id="btnSettings" aria-label="Settings">⚙︎ Settings</button>
+  </div>
+  <div id="ctlHeader" hidden>
     <div class="seg" id="target">
       <button data-t="A">Left</button>
       <button data-t="both">Both</button>
       <button data-t="B">Right</button>
     </div>
-    <button class="stop" id="btnStop" style="width:100%;margin-top:10px">STOP ALL</button>
+    <div class="tabs" id="tabs">
+      <button data-tab="move" class="on">Move</button>
+      <button data-tab="massage" data-feat="massage">Massage</button>
+      <button data-tab="light" data-feat="lights">Light</button>
+    </div>
   </div>
+</header>
 
-  <div class="card">
-    <h2>Move (hold)</h2>
-    <div class="motor"><span>Head</span><button data-hold="headUp">▲ Up</button><button data-hold="headDown">▼ Down</button></div>
-    <div class="motor"><span>Foot</span><button data-hold="footUp">▲ Up</button><button data-hold="footDown">▼ Down</button></div>
-    <div class="motor" data-feat="lumbar"><span>Lumbar</span><button data-hold="lumbarUp">▲ Up</button><button data-hold="lumbarDown">▼ Down</button></div>
-    <div class="motor" data-feat="neck"><span>Pillow tilt</span><button data-hold="neckUp">▲ Up</button><button data-hold="neckDown">▼ Down</button></div>
-  </div>
+<div id="browserNote"></div>
 
-  <div class="card" data-feat="position">
-    <h2>Set position</h2>
-    <div class="pos"><span>Head</span><input type="range" min="0" max="100" data-zone="head"><b data-v="head">–</b></div>
-    <div class="pos"><span>Foot</span><input type="range" min="0" max="100" data-zone="foot"><b data-v="foot">–</b></div>
-    <div class="pos" data-feat="lumbar"><span>Lumbar</span><input type="range" min="0" max="100" data-zone="lumbar"><b data-v="lumbar">–</b></div>
-    <div class="grid2">
-      <button id="btnRefresh" class="small">Refresh</button>
-      <button id="btnMatch" class="small" data-need="two">Match other bed</button>
-    </div>
-  </div>
-
-  <div class="card">
-    <h2>Presets</h2>
-    <div class="grid3">
-      <button data-preset="flat">Flat</button>
-      <button data-preset="zerog">Zero-G</button>
-      <button data-preset="antisnore" data-feat="morepresets">Anti-Snore</button>
-      <button data-preset="lounge" data-feat="morepresets">Lounge</button>
-      <button data-preset="tv" data-feat="tv">TV</button>
-      <button data-preset="mem1" data-feat="memory">Memory 1</button>
-      <button data-preset="mem2" data-feat="memory">Memory 2</button>
-    </div>
-    <div data-feat="memory" style="margin-top:10px">
-      <div class="grid2">
-        <button id="save1">Save to M1</button>
-        <button id="save2">Save to M2</button>
-      </div>
-      <p class="muted" style="margin:6px 0 0">Saving sends the remote's long-press for about 11 s, to the selected bed(s) only.</p>
-    </div>
-  </div>
-
-  <div class="card" data-feat="massage">
-    <h2>Massage</h2>
-    <div class="grid3">
-      <button data-cmd="massage1">Wave 1</button>
-      <button data-cmd="massage2">Wave 2</button>
-      <button data-cmd="massage3">Wave 3</button>
-    </div>
-    <div class="grid2" style="margin-top:8px">
-      <button data-cmd="headPlus">Head +</button><button data-cmd="headMinus">Head −</button>
-      <button data-cmd="footPlus">Foot +</button><button data-cmd="footMinus">Foot −</button>
-    </div>
-    <div class="grid3" style="margin-top:8px">
-      <button data-timer="1">10 min</button><button data-timer="2">20 min</button><button data-timer="3">30 min</button>
-    </div>
-    <button data-cmd="massageOff" style="width:100%;margin-top:8px">Massage off</button>
-  </div>
-
-  <div class="card" data-feat="lights">
-    <h2>Under-bed light</h2>
-    <div class="grid2">
-      <button data-cmd="lightOn">On</button><button data-cmd="lightOff">Off</button>
-    </div>
-    <div class="pos" style="margin-top:10px"><span>Bright</span><input type="range" min="1" max="6" value="6" id="bright"><b id="vBright">6</b></div>
-    <div class="row" data-feat="rgb"><span class="muted">Color</span><input type="color" id="color" value="#ff9a3c"></div>
-  </div>
-
-  <div class="card">
-    <details><summary>Debug log (TX / RX hex)</summary><pre id="log"></pre></details>
-  </div>
+<div class="card" id="bedsCard">
+  <div class="beds" id="beds"></div>
+  <ol class="steps" id="howto">
+    <li>Close the official bed app on <b>every</b> phone. A base takes only one connection at a time.</li>
+    <li>Tap <b>Connect</b> and choose your base from the list.</li>
+    <li>Split king? Connect the second base on the other card. Tap a name to rename it.</li>
+  </ol>
 </div>
+
+<main id="controls" hidden>
+  <!-- MOVE -->
+  <section data-panel="move">
+    <div class="card">
+      <h2>Presets</h2>
+      <div class="grid3">
+        <button class="preset" data-preset="flat"><span class="ic">▭</span>Flat</button>
+        <button class="preset" data-preset="zerog"><span class="ic">◡</span>Zero-G</button>
+        <button class="preset" data-preset="antisnore" data-feat="morepresets"><span class="ic">◢</span>Anti-Snore</button>
+        <button class="preset" data-preset="lounge" data-feat="morepresets"><span class="ic">⌒</span>Lounge</button>
+        <button class="preset" data-preset="tv" data-feat="tv"><span class="ic">▣</span>TV</button>
+        <button class="preset" data-preset="mem1" data-feat="memory"><span class="ic">①</span>Memory 1</button>
+        <button class="preset" data-preset="mem2" data-feat="memory"><span class="ic">②</span>Memory 2</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Adjust — press and hold</h2>
+      <div class="motor"><div class="lbl">Head</div><button data-hold="headUp">▲ Raise</button><button data-hold="headDown">▼ Lower</button></div>
+      <div class="motor"><div class="lbl">Foot</div><button data-hold="footUp">▲ Raise</button><button data-hold="footDown">▼ Lower</button></div>
+      <div class="motor" data-feat="lumbar"><div class="lbl">Lumbar</div><button data-hold="lumbarUp">▲ More</button><button data-hold="lumbarDown">▼ Less</button></div>
+      <div class="motor" data-feat="neck"><div class="lbl">Pillow tilt</div><button data-hold="neckUp">▲ Up</button><button data-hold="neckDown">▼ Down</button></div>
+    </div>
+
+    <div class="card" data-feat="position">
+      <details>
+        <summary>Exact position</summary>
+        <div style="margin-top:12px">
+          <div class="pos"><span>Head</span><input type="range" min="0" max="100" data-zone="head"><b data-v="head">–</b></div>
+          <div class="pos"><span>Foot</span><input type="range" min="0" max="100" data-zone="foot"><b data-v="foot">–</b></div>
+          <div class="pos" data-feat="lumbar"><span>Lumbar</span><input type="range" min="0" max="100" data-zone="lumbar"><b data-v="lumbar">–</b></div>
+          <div class="grid2">
+            <button id="btnRefresh" class="small">Refresh</button>
+            <button id="btnMatch" class="small" data-need="two">Match other bed</button>
+          </div>
+        </div>
+      </details>
+    </div>
+
+    <div class="card" data-feat="memsave">
+      <details>
+        <summary>Save current position to memory</summary>
+        <div class="grid2" style="margin-top:12px">
+          <button id="save1">Save to Memory 1</button>
+          <button id="save2">Save to Memory 2</button>
+        </div>
+        <p class="muted" style="margin:8px 0 0">This takes about 11 seconds. Keep the page open until it finishes.</p>
+      </details>
+    </div>
+  </section>
+
+  <!-- MASSAGE -->
+  <section data-panel="massage" hidden>
+    <div class="card">
+      <h2>Massage</h2>
+      <div class="grid2">
+        <button data-cmd="massageCycle">On / next mode</button>
+        <button data-cmd="massageOff">Off</button>
+      </div>
+      <div data-feat="massageFull">
+        <div class="grid3" style="margin-top:10px">
+          <button data-cmd="massage1">Wave 1</button>
+          <button data-cmd="massage2">Wave 2</button>
+          <button data-cmd="massage3">Wave 3</button>
+        </div>
+        <h2 style="margin-top:16px">Intensity</h2>
+        <div class="grid2">
+          <button data-cmd="headPlus">Head +</button><button data-cmd="headMinus">Head −</button>
+          <button data-cmd="footPlus">Foot +</button><button data-cmd="footMinus">Foot −</button>
+        </div>
+        <h2 style="margin-top:16px">Timer</h2>
+        <div class="grid3">
+          <button data-timer="1">10 min</button><button data-timer="2">20 min</button><button data-timer="3">30 min</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- LIGHT -->
+  <section data-panel="light" hidden>
+    <div class="card">
+      <h2>Under-bed light</h2>
+      <div class="grid2">
+        <button data-cmd="lightOn">On</button><button data-cmd="lightOff">Off</button>
+      </div>
+      <div data-feat="brightness" style="margin-top:14px">
+        <div class="pos"><span>Bright</span><input type="range" min="1" max="6" value="6" id="bright"><b id="vBright">6</b></div>
+      </div>
+      <div class="switch" data-feat="rgb"><span>Color</span><input type="color" id="color" value="#ff9a3c"></div>
+    </div>
+  </section>
+</main>
+
+<div class="card" id="settings" hidden>
+  <h2>Settings</h2>
+  <label class="switch"><span>Show all controls<br><span class="muted">Use this if a feature your bed has is missing.</span></span><input type="checkbox" id="showAll"></label>
+  <label class="switch"><span>Vibrate on press</span><input type="checkbox" id="haptics" checked></label>
+  <div id="variantPickers"></div>
+  <details style="margin-top:8px">
+    <summary>Debug log</summary>
+    <div class="grid2" style="margin-top:8px">
+      <button class="small" id="btnCopyLog">Copy log</button>
+      <button class="small" id="btnClearLog">Clear</button>
+    </div>
+    <pre id="log"></pre>
+  </details>
+</div>
+
+<footer>
+  Open source · <a href="https://github.com/emilio507/bed-remote" target="_blank" rel="noopener">GitHub</a> · Not affiliated with any bed maker. Use at your own risk.
+</footer>
+
+<div class="stopbar" id="stopbar" hidden><button id="btnStop">■ STOP</button></div>
 
 <script>
 "use strict";
-// ---------- UUIDs ----------
+// ================= UUIDs =================
 const NUS_SVC = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
 const NUS_TX  = "6e400002-b5a3-f393-e0a9-e50e24dcca9e";
 const NUS_RX  = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
-const OKIN_SVC = "62741523-52f9-8864-b1ab-3b3a8d65950b";
-const OKIN_WR  = "62741625-52f9-8864-b1ab-3b3a8d65950b";
+const OKIN_SVC  = "62741523-52f9-8864-b1ab-3b3a8d65950b";
+const OKIN_W24  = "62741625-52f9-8864-b1ab-3b3a8d65950b"; // BOX24 (Sleepy's app)
+const OKIN_W64  = "62741525-52f9-8864-b1ab-3b3a8d65950b"; // OKIN 64-bit custom
 const FFE5_SVC = "0000ffe5-0000-1000-8000-00805f9b34fb";
 const FFE9_WR  = "0000ffe9-0000-1000-8000-00805f9b34fb";
 
@@ -155,98 +248,132 @@ const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const hex = u8 => Array.from(u8, b => b.toString(16).padStart(2,"0").toUpperCase()).join(" ");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-function log(msg){ const el=$("#log"); el.textContent = (new Date().toLocaleTimeString()+" "+msg+"\n"+el.textContent).slice(0,8000); }
 const store = {
   get(k, d){ try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
+const logLines = [];
+function log(msg){
+  logLines.unshift(new Date().toLocaleTimeString()+" "+msg);
+  if (logLines.length > 400) logLines.length = 400;
+  $("#log").textContent = logLines.join("\n");
+}
+function buzz(ms=12){ if (store.get("haptics", true) && navigator.vibrate) navigator.vibrate(ms); }
 
-// ---------- Protocols ----------
+// ================= Protocols =================
 const be32 = n => [(n>>>24)&255,(n>>>16)&255,(n>>>8)&255,n&255];
+const VARIANTS = {
+  BOX25_STAR:   { label:"BOX25 StarCode",      feats:["lumbar","neck","position","morepresets","memory","memsave","massage","massageFull","lights","brightness","rgb"] },
+  BOX25_LEGACY: { label:"BOX25 legacy",        feats:["lumbar","neck","position","morepresets","tv","memory","memsave"] },
+  OKIN64:       { label:"OKIN 64-bit (NORA)",  feats:["lumbar","morepresets","tv","memory","massage","lights"] },
+  BOX24:        { label:"BOX24",               feats:[] },
+  BOX15:        { label:"BOX15",               feats:["lumbar"] },
+};
+
 const STAR = {
-  frame: (cat, cmd) => [0x5A,0x01,0x03,0x10,cat,cmd,0xA5],
+  f: (cat, cmd) => [0x5A,0x01,0x03,0x10,cat,cmd,0xA5],
   motors: { headUp:0x00, headDown:0x01, footUp:0x02, footDown:0x03, lumbarUp:0x06, lumbarDown:0x07, neckUp:0x0A, neckDown:0x0B },
   presets:{ flat:0x10, zerog:0x13, antisnore:0x16, lounge:0x17, mem1:0x1A, mem2:0x1B },
   cmds:{ lightOn:[0x30,0x73], lightOff:[0x30,0x74], massage1:[0x30,0x52], massage2:[0x30,0x53], massage3:[0x30,0x54],
-         massageOff:[0x30,0x6F], headPlus:[0x30,0x60], headMinus:[0x30,0x61], footPlus:[0x30,0x62], footMinus:[0x30,0x63] },
+         massageCycle:[0x30,0x5A], massageOff:[0x30,0x6F], headPlus:[0x30,0x60], headMinus:[0x30,0x61], footPlus:[0x30,0x62], footMinus:[0x30,0x63] },
 };
 const CB25 = {
-  key: k => [0x05,0x02,...be32(k),0x00],
+  f: k => [0x05,0x02,...be32(k),0x00],
   motors:{ headUp:0x1, headDown:0x2, footUp:0x4, footDown:0x8, lumbarUp:0x10, lumbarDown:0x20, neckUp:0x40, neckDown:0x80 },
   presets:{ flat:0x08000000, tv:0x00004000, zerog:0x00001000, antisnore:0x00008000, lounge:0x00002000, mem1:0x00010000, mem2:0x00040000 },
 };
-const B24 = { frame: c => [0xA5,0x5A,0x00,0x00,0x00,0x40,c],
+// OKIN 64-bit: 08 02 + 8-byte bitmask, one bit per function
+const O64 = {
+  f: (byte, bit) => { const p = [0x08,0x02,0,0,0,0,0,0,0,0]; if (byte !== undefined) p[2+byte] = bit; return p; },
+  motors:{ headUp:[3,0x01], headDown:[3,0x02], footUp:[3,0x04], footDown:[3,0x08], lumbarUp:[3,0x10], lumbarDown:[3,0x20] },
+  presets:{ flat:[0,0x08], zerog:[2,0x10], lounge:[2,0x20], tv:[2,0x40], antisnore:[2,0x80], mem1:[1,0x01], mem2:[1,0x04] },
+  cmds:{ lightOn:[7,0x40], lightOff:[7,0x80], massageCycle:[2,0x01], massageOff:[0,0x02] },
+};
+const B24 = { f: c => [0xA5,0x5A,0x00,0x00,0x00,0x40,c],
   motors:{ headUp:0x02, headDown:0x01, footUp:0x06, footDown:0x05 }, presets:{ flat:0xCC, zerog:0xC0 } };
 const B15 = {
-  frame(m, b4=0, b6=0){ const p=[0xE6,0xFE,0x2C,m,b4,0x00,b6,0x00]; const s=p.reduce((a,b)=>a+b,0); p.push((~s)&0xFF); return p; },
+  f(m, b4=0, b6=0){ const p=[0xE6,0xFE,0x2C,m,b4,0x00,b6,0x00]; const s=p.reduce((a,b)=>a+b,0); p.push((~s)&0xFF); return p; },
   motors:{ headUp:0x02, headDown:0x01, footUp:0x08, footDown:0x04, lumbarUp:0x20, lumbarDown:0x10 },
-};
-const FEATURES = {
-  BOX25_STAR:   ["lumbar","neck","position","morepresets","memory","massage","lights","rgb"],
-  BOX25_LEGACY: ["lumbar","neck","position","morepresets","memory","tv"],
-  BOX24:        [],
-  BOX15:        ["lumbar"],
 };
 const ZONES = { head:0, foot:1, lumbar:2 };
 
-// ---------- Bed ----------
+// ================= Bed =================
 class Bed {
   constructor(slot){
-    this.slot = slot; this.device = null; this.writeChr = null; this.notifyChr = null;
-    this.variant = null; this.queue = Promise.resolve(); this.pos = {};
+    this.slot = slot; this.device = null; this.svc = null; this.svcFamily = null; this.chars = {};
+    this.writeChr = null; this.notifyChr = null; this.variant = null; this.queue = Promise.resolve(); this.pos = {};
     this.forced = store.get("variant_"+slot, "auto");
     this.name = store.get("name_"+slot, slot === "A" ? "Left" : "Right");
+    this.busy = false;
   }
   get connected(){ return !!(this.writeChr && this.device?.gatt.connected); }
-  get feats(){ return FEATURES[this.variant] || []; }
-  has(f){ return this.feats.includes(f); }
+  get feats(){ return VARIANTS[this.variant]?.feats || []; }
+  has(f){ return store.get("showAll", false) || this.feats.includes(f); }
+  log(m){ log(`[${this.name}] ${m}`); }
 
   async pick(){
     const dev = await navigator.bluetooth.requestDevice({
       acceptAllDevices: true,
       optionalServices: [NUS_SVC, OKIN_SVC, FFE5_SVC, "device_information"],
     });
-    if (beds.some(b => b !== this && b.device?.id === dev.id)) throw new Error("That base is already connected on the other side.");
+    if (beds.some(b => b !== this && b.device?.id === dev.id)) throw new Error("That base is already connected on the other card.");
     this.device = dev;
-    this.device.addEventListener("gattserverdisconnected", () => this.onDisconnected());
+    dev.addEventListener("gattserverdisconnected", () => this.onDisconnected());
     await this.connect();
   }
 
   async connect(){
-    const other = beds.find(b => b !== this);
-    if (other?.device && other.device.id === this.device.id) throw new Error("That base is already connected on the other side.");
-    ui.setMeta(this, "Connecting…");
-    const server = await this.device.gatt.connect();
-    const svc = async u => { try { return await server.getPrimaryService(u); } catch { return null; } };
-    const nus = await svc(NUS_SVC);
-    const okin = nus ? null : await svc(OKIN_SVC);
-    const ffe5 = (nus||okin) ? null : await svc(FFE5_SVC);
-    this.notifyChr = null;
-    if (nus){
-      this.writeChr = await nus.getCharacteristic(NUS_TX);
-      try { this.notifyChr = await nus.getCharacteristic(NUS_RX); } catch {}
-      let mfr = "";
-      try { const dis = await server.getPrimaryService("device_information"); mfr = new TextDecoder().decode(await (await dis.getCharacteristic("manufacturer_name_string")).readValue()); } catch {}
-      this.log("manufacturer: "+(mfr||"(unreadable)"));
-      this.variant = /star/i.test(mfr) ? "BOX25_STAR" : "BOX25_LEGACY";
-    } else if (okin){ this.writeChr = await okin.getCharacteristic(OKIN_WR); this.variant = "BOX24"; }
-    else if (ffe5){ this.writeChr = await ffe5.getCharacteristic(FFE9_WR); this.variant = "BOX15"; }
-    else throw new Error("No known bed service found on "+(this.device.name||"that device")+".");
-    if (this.forced !== "auto") this.variant = this.forced;
+    this.busy = true; ui.refresh(); ui.setMeta(this, "Connecting…");
+    try {
+      const server = await this.device.gatt.connect();
+      const getSvc = async u => { try { return await server.getPrimaryService(u); } catch { return null; } };
+      let mfr = "", model = "";
+      try {
+        const dis = await server.getPrimaryService("device_information");
+        const rd = async c => { try { return new TextDecoder().decode(await (await dis.getCharacteristic(c)).readValue()).trim(); } catch { return ""; } };
+        mfr = await rd("manufacturer_name_string"); model = await rd("model_number_string");
+      } catch {}
+      const name = this.device.name || "";
+      this.log(`device "${name}" mfr="${mfr}" model="${model}"`);
 
-    if (this.variant === "BOX25_STAR") await this.write([0x5A,0x0B,0x00,0xA5], true);
-    if (this.notifyChr){
-      try { await this.notifyChr.startNotifications(); this.notifyChr.addEventListener("characteristicvaluechanged", e => this.onNotify(e)); }
-      catch(e){ this.log("notify failed: "+e.message); }
-    }
-    this.log("connected as "+this.variant);
-    ui.refresh();
-    this.query();
+      this.svc = null; this.chars = {}; this.notifyChr = null;
+      for (const [fam, uuid] of [["nus",NUS_SVC],["okin",OKIN_SVC],["ffe5",FFE5_SVC]]){
+        const s = await getSvc(uuid);
+        if (s){ this.svc = s; this.svcFamily = fam; break; }
+      }
+      if (!this.svc) throw new Error(`No known bed service on "${name || "that device"}". Pick the bed's receiver, not another device.`);
+      try { for (const c of await this.svc.getCharacteristics()) this.chars[c.uuid] = c; } catch {}
+      this.log(`service ${this.svcFamily}: chars ${Object.values(this.chars).map(c => c.uuid.slice(4,8)+"["+["read","write","writeWithoutResponse","notify","indicate"].filter(k=>c.properties[k]).join(",")+"]").join(" ")}`);
+
+      // ---- auto-detect ----
+      const nora = /nora/i.test(name) || /noracon/i.test(model) || /^idt$/i.test(mfr);
+      let auto;
+      if (this.svcFamily === "nus") auto = nora ? "OKIN64" : (/star/i.test(mfr) ? "BOX25_STAR" : "BOX25_LEGACY");
+      else if (this.svcFamily === "okin") auto = (nora || (!this.chars[OKIN_W24] && this.chars[OKIN_W64])) ? "OKIN64" : "BOX24";
+      else auto = "BOX15";
+      this.variant = this.forced !== "auto" ? this.forced : auto;
+      if (this.forced !== "auto") this.log(`auto-detect said ${auto}; using ${this.forced} (manual)`);
+
+      // ---- pick write characteristic for that variant ----
+      const pickChr = (...uuids) => { for (const u of uuids) if (this.chars[u]) return this.chars[u]; return null; };
+      if (this.svcFamily === "nus"){ this.writeChr = pickChr(NUS_TX) || await this.svc.getCharacteristic(NUS_TX); this.notifyChr = pickChr(NUS_RX); }
+      else if (this.svcFamily === "okin") this.writeChr = this.variant === "OKIN64" ? pickChr(OKIN_W64, OKIN_W24) : pickChr(OKIN_W24, OKIN_W64);
+      else this.writeChr = pickChr(FFE9_WR) || await this.svc.getCharacteristic(FFE9_WR);
+      if (!this.writeChr) throw new Error("Found the bed service but no writable characteristic.");
+      this.log(`variant ${this.variant}, writing to ${this.writeChr.uuid}`);
+
+      if (this.variant === "BOX25_STAR") await this.write([0x5A,0x0B,0x00,0xA5], true);
+      if (this.notifyChr){
+        try { await this.notifyChr.startNotifications(); this.notifyChr.addEventListener("characteristicvaluechanged", e => this.onNotify(e)); }
+        catch(e){ this.log("notify failed: "+e.message); }
+      }
+      buzz(30);
+      this.query();
+    } finally { this.busy = false; ui.refresh(); }
   }
 
   disconnect(){ try { this.device?.gatt.disconnect(); } catch {} }
   onDisconnected(){ this.writeChr = this.notifyChr = null; this.log("disconnected"); ui.refresh(); }
-  log(m){ log(`[${this.name}] ${m}`); }
 
   write(bytes, withResponse=false){
     if (!this.writeChr || !bytes) return Promise.resolve();
@@ -271,21 +398,23 @@ class Bed {
     }
   }
 
-  // ----- commands -----
+  // ----- command encoders -----
   motorBytes(n){
     switch(this.variant){
-      case "BOX25_STAR":   return STAR.motors[n] === undefined ? null : STAR.frame(0x30, STAR.motors[n]);
-      case "BOX25_LEGACY": return CB25.motors[n] === undefined ? null : CB25.key(CB25.motors[n]);
-      case "BOX24":        return B24.motors[n] === undefined ? null : B24.frame(B24.motors[n]);
-      case "BOX15":        return B15.motors[n] === undefined ? null : B15.frame(B15.motors[n]);
+      case "BOX25_STAR":   return STAR.motors[n] === undefined ? null : STAR.f(0x30, STAR.motors[n]);
+      case "BOX25_LEGACY": return CB25.motors[n] === undefined ? null : CB25.f(CB25.motors[n]);
+      case "OKIN64":       return O64.motors[n] ? O64.f(...O64.motors[n]) : null;
+      case "BOX24":        return B24.motors[n] === undefined ? null : B24.f(B24.motors[n]);
+      case "BOX15":        return B15.motors[n] === undefined ? null : B15.f(B15.motors[n]);
     }
   }
   stopBytes(){
     switch(this.variant){
-      case "BOX25_STAR":   return STAR.frame(0x30, 0x0F);
-      case "BOX25_LEGACY": return CB25.key(0);
-      case "BOX24":        return B24.frame(0x00);
-      case "BOX15":        return B15.frame(0x00);
+      case "BOX25_STAR":   return STAR.f(0x30, 0x0F);
+      case "BOX25_LEGACY": return CB25.f(0);
+      case "OKIN64":       return O64.f();
+      case "BOX24":        return B24.f(0x00);
+      case "BOX15":        return B15.f(0x00);
     }
   }
   stop(){ return this.write(this.stopBytes()); }
@@ -294,25 +423,30 @@ class Bed {
     if (this.variant === "BOX25_LEGACY") return this.write([0x00,0xD0]);
   }
   async preset(name){
+    const burst = async (f, commit) => { for (let i=0;i<3;i++){ await this.write(f); await sleep(100); } if (commit) await this.write(commit); };
     switch(this.variant){
-      case "BOX25_STAR": {
-        if (STAR.presets[name] === undefined) return;
-        const f = STAR.frame(0x30, STAR.presets[name]);
-        for (let i=0;i<3;i++){ await this.write(f); await sleep(100); }
-        await this.write(STAR.frame(0x30, 0x0F)); // commit
-        setTimeout(() => this.query(), 4000); return;
-      }
-      case "BOX25_LEGACY": {
-        if (CB25.presets[name] === undefined) return;
-        const f = CB25.key(CB25.presets[name]);
-        for (let i=0;i<3;i++){ await this.write(f); await sleep(100); }
-        await this.write(CB25.key(0)); return;
-      }
-      case "BOX24": if (B24.presets[name] !== undefined) await this.write(B24.frame(B24.presets[name])); return;
+      case "BOX25_STAR":
+        if (STAR.presets[name] === undefined) return this.log("preset "+name+" not supported");
+        await burst(STAR.f(0x30, STAR.presets[name]), STAR.f(0x30, 0x0F)); setTimeout(() => this.query(), 4000); return;
+      case "BOX25_LEGACY":
+        if (CB25.presets[name] === undefined) return this.log("preset "+name+" not supported");
+        await burst(CB25.f(CB25.presets[name]), CB25.f(0)); return;
+      case "OKIN64":
+        if (!O64.presets[name]) return this.log("preset "+name+" not supported");
+        await burst(O64.f(...O64.presets[name]), O64.f()); return;
+      case "BOX24":
+        if (B24.presets[name] === undefined) return this.log("preset "+name+" not supported");
+        await this.write(B24.f(B24.presets[name])); return;
       case "BOX15":
-        if (name === "flat") await this.write(B15.frame(0x00, 0x00, 0x10));
-        else if (name === "zerog") await this.write(B15.frame(0x00, 0x20, 0x00));
+        if (name === "flat") await this.write(B15.f(0x00, 0x00, 0x10));
+        else if (name === "zerog") await this.write(B15.f(0x00, 0x20, 0x00));
+        else this.log("preset "+name+" not supported");
     }
+  }
+  cmd(key){
+    if (this.variant === "BOX25_STAR" && STAR.cmds[key]) return this.write(STAR.f(...STAR.cmds[key]));
+    if (this.variant === "OKIN64" && O64.cmds[key]) return this.write(O64.f(...O64.cmds[key])).then(() => sleep(150)).then(() => this.write(O64.f()));
+    this.log(key+" not supported on "+this.variant);
   }
   setPosition(zone, v){
     const z = ZONES[zone];
@@ -320,24 +454,24 @@ class Bed {
     if (this.variant === "BOX25_LEGACY") return this.write([0x03,0xF0,z,v,0x00]);
   }
   async saveMemory(slot, onProgress){
-    if (!this.has("memory")) return;
-    const f = this.variant === "BOX25_STAR" ? STAR.frame(0x30, slot === 1 ? 0x94 : 0x95)
-                                            : CB25.key(slot === 1 ? CB25.presets.mem1 : CB25.presets.mem2);
+    let f;
+    if (this.variant === "BOX25_STAR") f = STAR.f(0x30, slot === 1 ? 0x94 : 0x95);
+    else if (this.variant === "BOX25_LEGACY") f = CB25.f(slot === 1 ? CB25.presets.mem1 : CB25.presets.mem2);
+    else return this.log("memory save not supported on "+this.variant);
     for (let i=0;i<110 && this.connected;i++){ await this.write(f); onProgress?.(i/110); await sleep(100); }
     await this.stop();
   }
-  starCmd(key){ const c = STAR.cmds[key]; if (c && this.variant === "BOX25_STAR") return this.write(STAR.frame(c[0], c[1])); }
-  starRaw(bytes){ if (this.variant === "BOX25_STAR") return this.write(bytes); }
+  starRaw(bytes){ if (this.variant === "BOX25_STAR") return this.write(bytes); this.log("not supported on "+this.variant); }
 }
 
 const beds = [new Bed("A"), new Bed("B")];
 let target = store.get("target", "both");
+let tab = "move";
 const connectedBeds = () => beds.filter(b => b.connected);
 const targets = () => connectedBeds().filter(b => target === "both" || b.slot === target);
-// Bed whose numbers fill the "Set position" sliders
 const displayBed = () => targets()[0];
 
-// ---------- UI ----------
+// ================= UI =================
 const ui = {
   build(){
     $("#beds").innerHTML = beds.map(b => `
@@ -346,32 +480,28 @@ const ui = {
         <div class="meta"></div>
         <div class="mini"><span>Head</span><div class="bar"><i data-b="head"></i></div><span data-n="head">–</span></div>
         <div class="mini"><span>Foot</span><div class="bar"><i data-b="foot"></i></div><span data-n="foot">–</span></div>
-        <div class="row" style="margin-top:8px">
-          <button class="small primary" data-act="connect" style="flex:1">Connect</button>
-          <button class="small" data-act="disconnect" style="flex:1" hidden>Disconnect</button>
-        </div>
-        <details style="margin-top:6px"><summary>Controller</summary>
-          <select data-act="variant">
-            <option value="auto">Auto-detect</option>
-            <option value="BOX25_STAR">BOX25 StarCode</option>
-            <option value="BOX25_LEGACY">BOX25 legacy</option>
-            <option value="BOX24">BOX24 (OKIN 64-bit)</option>
-            <option value="BOX15">BOX15 (FFE5)</option>
-          </select>
-        </details>
+        <button class="small primary" data-act="connect">Connect</button>
+        <button class="small" data-act="disconnect" hidden>Disconnect</button>
       </div>`).join("");
+    $("#variantPickers").innerHTML = beds.map(b => `
+      <div class="switch" style="display:block">
+        <div style="margin-bottom:4px">Controller type — <span data-vname="${b.slot}">${b.name}</span></div>
+        <select data-variant="${b.slot}">
+          <option value="auto">Auto-detect (recommended)</option>
+          ${Object.entries(VARIANTS).map(([k,v]) => `<option value="${k}">${v.label}</option>`).join("")}
+        </select>
+      </div>`).join("") + `<p class="muted" style="margin:4px 0 0">If you change the type, disconnect and connect again.</p>`;
     beds.forEach(b => {
       const el = this.el(b);
-      el.querySelector("[data-act=variant]").value = b.forced;
-      el.querySelector("[data-act=variant]").addEventListener("change", e => { b.forced = e.target.value; store.set("variant_"+b.slot, b.forced); });
-      el.querySelector("input.name").addEventListener("change", e => { b.name = e.target.value.trim() || b.slot; store.set("name_"+b.slot, b.name); this.refresh(); });
+      const sel = $(`[data-variant="${b.slot}"]`);
+      sel.value = b.forced;
+      sel.addEventListener("change", e => { b.forced = e.target.value; store.set("variant_"+b.slot, b.forced); });
+      el.querySelector("input.name").addEventListener("change", e => { b.name = e.target.value.trim() || (b.slot === "A" ? "Left" : "Right"); store.set("name_"+b.slot, b.name); this.refresh(); });
       el.querySelector("[data-act=connect]").addEventListener("click", async () => {
         try {
-          if (b.device && !b.device.gatt.connected && b.device.name) { // quick reconnect to same base
-            try { await b.connect(); return; } catch {}
-          }
+          if (b.device && !b.device.gatt.connected) { try { await b.connect(); return; } catch(e){ b.log("reconnect failed: "+e.message); } }
           await b.pick();
-        } catch(e){ this.setMeta(b, e.name === "NotFoundError" ? "No device selected." : e.message); b.log("connect: "+e.message); }
+        } catch(e){ b.busy = false; this.refresh(); this.setMeta(b, e.name === "NotFoundError" ? "No base selected." : e.message); b.log("connect: "+e.message); }
       });
       el.querySelector("[data-act=disconnect]").addEventListener("click", async () => { await b.stop(); setTimeout(() => b.disconnect(), 200); });
     });
@@ -397,77 +527,85 @@ const ui = {
   },
   refresh(){
     const conn = connectedBeds();
+    if (conn.length === 1) target = conn[0].slot;
+    else if (conn.length === 2 && !["A","B","both"].includes(target)) target = "both";
+
     beds.forEach(b => {
       const el = this.el(b);
-      el.querySelector(".dot").classList.toggle("on", b.connected);
+      el.querySelector(".dot").className = "dot" + (b.connected ? " on" : b.busy ? " busy" : "");
       el.querySelector("[data-act=connect]").hidden = b.connected;
+      el.querySelector("[data-act=connect]").disabled = b.busy;
+      el.querySelector("[data-act=connect]").textContent = b.device && !b.connected ? "Reconnect" : "Connect";
       el.querySelector("[data-act=disconnect]").hidden = !b.connected;
       el.classList.toggle("sel", b.connected && targets().includes(b));
-      if (b.connected) this.setMeta(b, `${b.variant.replace("_"," ")} · ${b.device.name||""}`);
-      else if (!el.querySelector(".meta").textContent || b.device) this.setMeta(b, b.device ? "Disconnected" : "Not connected");
+      if (b.connected) this.setMeta(b, `${b.device.name || "Connected"} · ${VARIANTS[b.variant].label}`);
+      else if (!b.busy && b.device) this.setMeta(b, "Disconnected");
+      else if (!b.busy && !el.querySelector(".meta").textContent) this.setMeta(b, "Not connected");
+      const vn = $(`[data-vname="${b.slot}"]`); if (vn) vn.textContent = b.name;
     });
-    // Target selector
+
     $$("#target button").forEach(btn => {
       const t = btn.dataset.t;
       btn.textContent = t === "both" ? "Both" : beds.find(b => b.slot === t).name;
       btn.disabled = t === "both" ? conn.length < 2 : !beds.find(b => b.slot === t).connected;
+      btn.classList.toggle("on", t === target);
     });
-    if (conn.length === 1) target = conn[0].slot;
-    else if (conn.length === 2 && !["A","B","both"].includes(target)) target = "both";
-    $$("#target button").forEach(btn => btn.classList.toggle("on", btn.dataset.t === target));
-    beds.forEach(b => this.el(b).classList.toggle("sel", b.connected && targets().includes(b)));
-    // Features: show a control only if every targeted bed supports it
+    $("#target").hidden = conn.length < 2;
+
+    // A control shows only if every targeted bed supports it (or "show all" is on)
     const tg = targets();
     $$("[data-feat]").forEach(el => el.hidden = !tg.length || !tg.every(b => b.has(el.dataset.feat)));
     $$("[data-need=two]").forEach(el => el.hidden = !(conn.length === 2 && target !== "both"));
-    $("#controls").hidden = conn.length === 0;
-    $("#hint").hidden = conn.length === 2;
+    if ($(`#tabs [data-tab="${tab}"]`)?.hidden) tab = "move";
+    $$("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
+    $$("[data-panel]").forEach(p => p.hidden = p.dataset.panel !== tab);
+    $("#tabs").hidden = $$("#tabs button").filter(b => !b.hidden).length < 2;
+
+    $("#controls").hidden = $("#ctlHeader").hidden = $("#stopbar").hidden = conn.length === 0;
+    $("#howto").hidden = conn.length > 0;
     this.fillSliders(displayBed());
   },
 };
 
-// ---------- Target selection ----------
+// ================= Wiring =================
 $$("#target button").forEach(btn => btn.addEventListener("click", () => {
-  target = btn.dataset.t; store.set("target", target); ui.refresh();
+  target = btn.dataset.t; store.set("target", target); buzz(); ui.refresh();
   targets().forEach(b => b.query());
 }));
+$$("#tabs button").forEach(btn => btn.addEventListener("click", () => { tab = btn.dataset.tab; ui.refresh(); window.scrollTo({top:0}); }));
 
-// ---------- Hold-to-move (all targeted beds together) ----------
+// Hold-to-move: all targeted beds move together
 let hold = null;
 function startHold(name, btn){
   endHold(false);
   const tg = targets(); if (!tg.length) return;
-  btn.classList.add("held");
+  btn.classList.add("held"); buzz();
   const send = () => tg.forEach(b => b.write(b.motorBytes(name)));
   send();
   hold = { btn, tg, id: setInterval(send, 100) };
-  if (navigator.vibrate) navigator.vibrate(10);
 }
 function endHold(sendStop = true){
   if (!hold) return;
   clearInterval(hold.id); hold.btn.classList.remove("held");
   const tg = hold.tg; hold = null;
-  if (sendStop){
-    tg.forEach(b => b.stop());
-    setTimeout(() => tg.forEach(b => { b.stop(); b.query(); }), 120);
-  }
+  if (sendStop){ tg.forEach(b => b.stop()); setTimeout(() => tg.forEach(b => { b.stop(); b.query(); }), 120); }
 }
 $$("[data-hold]").forEach(btn => {
-  btn.addEventListener("pointerdown", e => { e.preventDefault(); btn.setPointerCapture(e.pointerId); startHold(btn.dataset.hold, btn); });
+  btn.addEventListener("pointerdown", e => { e.preventDefault(); try { btn.setPointerCapture(e.pointerId); } catch {} startHold(btn.dataset.hold, btn); });
   ["pointerup","pointercancel","lostpointercapture"].forEach(t => btn.addEventListener(t, () => endHold(true)));
   btn.addEventListener("contextmenu", e => e.preventDefault());
 });
 document.addEventListener("visibilitychange", () => { if (document.hidden) endHold(true); });
 
-// ---------- Other controls ----------
-$("#btnStop").addEventListener("click", () => { endHold(false); connectedBeds().forEach(b => b.stop()); });
-$$("[data-preset]").forEach(btn => btn.addEventListener("click", () => targets().forEach(b => b.preset(btn.dataset.preset))));
+$("#btnStop").addEventListener("click", () => { endHold(false); buzz(40); connectedBeds().forEach(b => b.stop()); });
+$$("[data-preset]").forEach(btn => btn.addEventListener("click", () => { buzz(); targets().forEach(b => b.preset(btn.dataset.preset)); }));
 
 async function saveMem(slot, btn){
   const tg = targets(); if (!tg.length) return;
   const old = btn.textContent; btn.disabled = true;
   await Promise.all(tg.map(b => b.saveMemory(slot, p => btn.textContent = `Saving… ${Math.round(p*100)}%`)));
-  btn.textContent = old; btn.disabled = false;
+  btn.textContent = "Saved ✓"; buzz(40);
+  setTimeout(() => { btn.textContent = old; btn.disabled = false; }, 1500);
 }
 $("#save1").addEventListener("click", e => saveMem(1, e.currentTarget));
 $("#save2").addEventListener("click", e => saveMem(2, e.currentTarget));
@@ -480,12 +618,10 @@ $("#btnRefresh").addEventListener("click", () => targets().forEach(b => b.query(
 $("#btnMatch").addEventListener("click", () => {
   const me = targets()[0], other = connectedBeds().find(b => b !== me);
   if (!me || !other || other.pos.head === undefined) return;
-  ["head","foot","lumbar"].forEach((z, i) => setTimeout(() => {
-    if (other.pos[z] !== undefined && me.has(z === "lumbar" ? "lumbar" : "position")) me.setPosition(z, other.pos[z]);
-  }, i*150));
+  ["head","foot","lumbar"].forEach((z, i) => setTimeout(() => { if (other.pos[z] !== undefined) me.setPosition(z, other.pos[z]); }, i*150));
 });
 
-$$("[data-cmd]").forEach(btn => btn.addEventListener("click", () => targets().forEach(b => b.starCmd(btn.dataset.cmd))));
+$$("[data-cmd]").forEach(btn => btn.addEventListener("click", () => { buzz(); targets().forEach(b => b.cmd(btn.dataset.cmd)); }));
 $$("[data-timer]").forEach(btn => btn.addEventListener("click", () => targets().forEach(b => b.starRaw([0x5A,0xE0,0x04,0x07,+btn.dataset.timer,0x00,0x00,0xA5]))));
 $("#bright").addEventListener("input", e => $("#vBright").textContent = e.target.value);
 $("#bright").addEventListener("change", e => targets().forEach(b => b.starRaw([0x5A,0xE0,0x04,0x00,+e.target.value,0x00,0x00,0xA5])));
@@ -494,9 +630,38 @@ $("#color").addEventListener("change", e => {
   targets().forEach(b => b.starRaw([0x5A,0xE0,0x04,0x02,r,g,bl,0xA5]));
 });
 
-// ---------- Init ----------
+// Settings
+$("#btnSettings").addEventListener("click", () => { const s = $("#settings"); s.hidden = !s.hidden; if (!s.hidden) s.scrollIntoView({behavior:"smooth"}); });
+$("#showAll").checked = store.get("showAll", false);
+$("#showAll").addEventListener("change", e => { store.set("showAll", e.target.checked); ui.refresh(); });
+$("#haptics").checked = store.get("haptics", true);
+$("#haptics").addEventListener("change", e => store.set("haptics", e.target.checked));
+$("#btnCopyLog").addEventListener("click", async e => {
+  const txt = `Bed Remote log\nUA: ${navigator.userAgent}\n\n` + logLines.slice().reverse().join("\n");
+  try { await navigator.clipboard.writeText(txt); e.target.textContent = "Copied ✓"; }
+  catch { e.target.textContent = "Select the text below"; }
+  setTimeout(() => e.target.textContent = "Copy log", 1800);
+});
+$("#btnClearLog").addEventListener("click", () => { logLines.length = 0; $("#log").textContent = ""; });
+
+// Browser check
+(async function browserCheck(){
+  const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const isBrave = !!(navigator.brave && await navigator.brave.isBrave?.().catch(() => false));
+  let html = "";
+  if (!navigator.bluetooth){
+    if (ios) html = `<div class="note warn"><b>iPhone and iPad browsers can't use Bluetooth.</b> Install the free <b>Bluefy</b> browser from the App Store and open this page in it.</div>`;
+    else if (isBrave) html = `<div class="note warn"><b>Brave has Bluetooth turned off.</b> Open <b>brave://flags</b>, search <b>Web Bluetooth</b>, set it to <b>Enabled</b>, and relaunch Brave. Or use Chrome.</div>`;
+    else if (!window.isSecureContext) html = `<div class="note warn"><b>This page must be opened over https.</b></div>`;
+    else html = `<div class="note warn"><b>This browser can't use Bluetooth.</b> Use Chrome or Edge on Android, Windows or Mac. On iPhone, use Bluefy.</div>`;
+    $$("[data-act=connect]").forEach(b => b.disabled = true);
+  } else if (navigator.bluetooth.getAvailability){
+    try { if (!(await navigator.bluetooth.getAvailability())) html = `<div class="note info">Bluetooth looks off on this device. Turn it on, then tap Connect.</div>`; } catch {}
+  }
+  $("#browserNote").innerHTML = html;
+})();
+
 ui.build(); ui.refresh();
-if (!navigator.bluetooth){ $("#noBle").hidden = false; $$("[data-act=connect]").forEach(b => b.disabled = true); }
 </script>
 </body>
 </html>

@@ -293,7 +293,8 @@ function buzz(ms=12){ if (store.get("haptics", true) && navigator.vibrate) navig
 // ================= Protocols =================
 const be32 = n => [(n>>>24)&255,(n>>>16)&255,(n>>>8)&255,n&255];
 const VARIANTS = {
-  BOX25_STAR:   { label:"BOX25 StarCode",      feats:["lumbar","neck","position","morepresets","memory","memsave","massage","massageFull","lights","brightness","rgb"] },
+  // No pillow-tilt motor on Sleepy's Elite Star25 bases (tilt commands move nothing); "Show all controls" still reveals it.
+  BOX25_STAR:   { label:"BOX25 StarCode",      feats:["lumbar","position","morepresets","memory","memsave","massage","massageFull","lights","brightness","rgb"] },
   BOX25_LEGACY: { label:"BOX25 legacy",        feats:["lumbar","neck","position","morepresets","tv","memory","memsave"] },
   OKIN64:       { label:"OKIN 64-bit (NORA)",  feats:["lumbar","morepresets","tv","memory","massage","lights"] },
   BOX24:        { label:"BOX24",               feats:[] },

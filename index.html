@@ -285,7 +285,7 @@ function log(msg){
   if (msg === lastMsg && logLines.length){ repeat++; logLines[0] = logLines[0].replace(/ \(×\d+\)$/, "") + ` (×${repeat+1})`; $("#log").textContent = logLines.join("\n"); return; }
   lastMsg = msg; repeat = 0;
   logLines.unshift(new Date().toLocaleTimeString()+" "+msg);
-  if (logLines.length > 400) logLines.length = 400;
+  if (logLines.length > 5000) logLines.length = 5000;
   $("#log").textContent = logLines.join("\n");
 }
 function buzz(ms=12){ if (store.get("haptics", true) && navigator.vibrate) navigator.vibrate(ms); }

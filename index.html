@@ -183,6 +183,7 @@
   <section data-panel="massage" hidden>
     <div class="card">
       <h2>Massage</h2>
+      <p class="muted" id="massageState" style="margin:-4px 0 10px">Off</p>
       <div class="grid2">
         <button data-cmd="massageCycle">On / next mode</button>
         <button data-cmd="massageOff">Off</button>
@@ -279,7 +280,10 @@ const store = {
   set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 const logLines = [];
+let lastMsg = "", repeat = 0;
 function log(msg){
+  if (msg === lastMsg && logLines.length){ repeat++; logLines[0] = logLines[0].replace(/ \(×\d+\)$/, "") + ` (×${repeat+1})`; $("#log").textContent = logLines.join("\n"); return; }
+  lastMsg = msg; repeat = 0;
   logLines.unshift(new Date().toLocaleTimeString()+" "+msg);
   if (logLines.length > 400) logLines.length = 400;
   $("#log").textContent = logLines.join("\n");
@@ -433,6 +437,18 @@ class Bed {
   onNotify(ev){
     const d = new Uint8Array(ev.target.value.buffer);
     this.log("RX "+hex(d));
+    // Status frame seen on Sleepy's Elite Star25 bases (reply to 5A B0 00 A5 and after commands):
+    // A5 0B 11 01 [timer hi][timer lo][flags|pattern][int2<<4|int1] [00][timer2 hi][timer2 lo][x] 09 10 60 11 00 00 00 6B
+    //   timer  = massage seconds remaining (0x0258 = 10 min); pattern = low nibble (0 cycle, 2 = wave 2, 3 = wave 3)
+    //   intensity nibbles echo the 5A E0 04 06 [int1][int2] frame (encoded: 0 off, 2..8 = levels 1..7)
+    if (this.variant === "BOX25_STAR" && d[0] === 0xA5 && d[1] === 0x0B && d.length >= 12){
+      const secs = (d[4] << 8) | d[5];
+      const dec = v => v === 0 ? 0 : Math.max(0, Math.min(7, v - 1));
+      this.massage = { on: secs > 0, secs, pattern: d[6] & 0x0F, foot: dec(d[7] & 0x0F), head: dec(d[7] >> 4) };
+      this.massageAt = Date.now();
+      ui.showMassageState(this);
+      return;
+    }
     if (this.variant === "BOX25_STAR" && d[0] === 0xA5 && d[1] === 0x0D && d.length >= 9){
       const c = v => Math.max(0, Math.min(100, v));
       this.pos = { head:c(d[4]), foot:c(d[6]), lumbar:c(d[8]) };
@@ -554,6 +570,18 @@ const ui = {
     });
   },
   el(b){ return document.querySelector(`.bed[data-slot="${b.slot}"]`); },
+  showMassageState(b){
+    if (b !== targets()[0]) return;
+    const m = b.massage; const el = $("#massageState");
+    if (!m || !m.on){ el.textContent = "Off"; return; }
+    const left = Math.max(0, m.secs - Math.floor((Date.now() - b.massageAt) / 1000));
+    const mode = m.pattern ? "Wave " + m.pattern : "Cycle";
+    el.textContent = `On · ${mode} · head ${m.head}, foot ${m.foot} · ${Math.floor(left/60)}:${String(left%60).padStart(2,"0")} left`;
+    // keep sliders in step with what the bed reports, unless the user is dragging one
+    if (document.activeElement !== $("#mHead") && document.activeElement !== $("#mFoot")){
+      mass[b.slot].head = m.head; mass[b.slot].foot = m.foot; showMassage();
+    }
+  },
   renderInfo(){
     const have = beds.filter(b => b.info);
     if (!have.length){ $("#bedInfo").innerHTML = ""; return; }
@@ -628,6 +656,7 @@ const ui = {
     this.renderInfo();
     this.fillSliders(displayBed());
     if (typeof showLight === "function") { showLight(); showMassage(); }
+    const t0 = targets()[0]; if (t0) this.showMassageState(t0); else $("#massageState").textContent = "Off";
   },
 };
 
@@ -819,6 +848,7 @@ $("#btnClearLog").addEventListener("click", () => { logLines.length = 0; $("#log
 })();
 
 ui.build(); ui.refresh();
+setInterval(() => { const t = targets()[0]; if (t?.massage?.on) ui.showMassageState(t); }, 1000);
 (async function restore(){
   if (!navigator.bluetooth?.getDevices) return;
   let known = [];
@@ -829,7 +859,20 @@ ui.build(); ui.refresh();
     if (!dev || b.device) continue;
     b.device = dev; b.userClosed = false;
     dev.addEventListener("gattserverdisconnected", () => b.onDisconnected());
-    b.connect().catch(e => { b.log("auto-connect failed: "+e.message); ui.refresh(); });
+    (async () => {
+      try {
+        if (dev.watchAdvertisements){
+          ui.setMeta(b, "Looking for base…");
+          await new Promise((res, rej) => {
+            const t = setTimeout(() => rej(new Error("base not seen nearby")), 10000);
+            dev.addEventListener("advertisementreceived", () => { clearTimeout(t); res(); }, { once:true });
+            dev.watchAdvertisements().catch(rej);
+          });
+          try { dev.unwatchAdvertisements?.(); } catch {}
+        }
+        await b.connect();
+      } catch(e){ b.log("auto-connect failed: "+e.message); ui.setMeta(b, "Tap Reconnect"); ui.refresh(); }
+    })();
   }
 })();
 </script>

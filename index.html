@@ -37,7 +37,7 @@
   .dot.on { background:var(--ok); }
   .dot.busy { background:var(--warn); }
   .meta { font-size:12px; color:var(--mute); min-height:16px; margin-bottom:6px; overflow-wrap:anywhere; }
-  .mini { display:grid; grid-template-columns:40px 1fr 34px; gap:6px; align-items:center; font-size:11px; color:var(--mute); margin-top:3px; }
+  .mini { display:grid; grid-template-columns:46px 1fr 34px; gap:6px; align-items:center; font-size:11px; color:var(--mute); margin-top:3px; }
   .bar { height:6px; background:#262b36; border-radius:3px; overflow:hidden; }
   .bar i { display:block; height:100%; width:0; background:var(--acc); transition:width .25s; }
   .bed button { width:100%; margin-top:8px; }
@@ -540,6 +540,7 @@ const ui = {
         <div class="meta fw" style="margin-top:-4px"></div>
         <div class="mini"><span>Head</span><div class="bar"><i data-b="head"></i></div><span data-n="head">–</span></div>
         <div class="mini"><span>Foot</span><div class="bar"><i data-b="foot"></i></div><span data-n="foot">–</span></div>
+        <div class="mini" data-mini="lumbar" hidden><span>Lumbar</span><div class="bar"><i data-b="lumbar"></i></div><span data-n="lumbar">–</span></div>
         <button class="small primary" data-act="connect">Connect</button>
         <button class="small" data-act="disconnect" hidden>Disconnect</button>
       </div>`).join("");
@@ -597,7 +598,8 @@ const ui = {
   setMeta(b, t){ this.el(b).querySelector(".meta").textContent = t; },
   showPos(b){
     const el = this.el(b);
-    ["head","foot"].forEach(z => {
+    el.querySelector("[data-mini=lumbar]").hidden = !b.feats.includes("lumbar");
+    ["head","foot","lumbar"].forEach(z => {
       const v = b.pos[z];
       el.querySelector(`[data-b=${z}]`).style.width = (v ?? 0)+"%";
       el.querySelector(`[data-n=${z}]`).textContent = v === undefined ? "–" : v+"%";
@@ -629,6 +631,7 @@ const ui = {
       else if (!b.busy && b.device) this.setMeta(b, "Disconnected");
       else if (!b.busy && !el.querySelector(".meta").textContent) this.setMeta(b, "Not connected");
       const vn = $(`[data-vname="${b.slot}"]`); if (vn) vn.textContent = b.name;
+      el.querySelector("[data-mini=lumbar]").hidden = !(b.connected && b.feats.includes("lumbar"));
       const ver = b.info?.fw || b.info?.sw;
       el.querySelector(".fw").textContent = b.connected && ver ? "Firmware " + ver : "";
     });
@@ -684,8 +687,27 @@ function endHold(sendStop = true){
   if (sendStop){ tg.forEach(b => b.stop()); setTimeout(() => tg.forEach(b => { b.stop(); b.query(); }), 120); }
 }
 $$("[data-hold]").forEach(btn => {
-  btn.addEventListener("pointerdown", e => { e.preventDefault(); try { btn.setPointerCapture(e.pointerId); } catch {} startHold(btn.dataset.hold, btn); });
-  ["pointerup","pointercancel","lostpointercapture"].forEach(t => btn.addEventListener(t, () => endHold(true)));
+  // Scroll-safe: movement starts only after the finger rests ~150 ms without sliding.
+  // A slide of more than 10 px (a scroll) cancels it; a quick, still tap gives a short nudge.
+  let pend = null;
+  const cancelPending = () => { if (pend){ clearTimeout(pend.t); pend = null; } };
+  btn.addEventListener("pointerdown", e => {
+    if (e.pointerType === "mouse") { e.preventDefault(); try { btn.setPointerCapture(e.pointerId); } catch {} startHold(btn.dataset.hold, btn); return; }
+    cancelPending();
+    pend = { x:e.clientX, y:e.clientY, id:e.pointerId, t: setTimeout(() => {
+      const id = pend.id; pend = null;
+      try { btn.setPointerCapture(id); } catch {}
+      startHold(btn.dataset.hold, btn);
+    }, 150) };
+  });
+  btn.addEventListener("pointermove", e => {
+    if (pend && Math.hypot(e.clientX - pend.x, e.clientY - pend.y) > 10) cancelPending();
+  });
+  btn.addEventListener("pointerup", () => {
+    if (pend){ cancelPending(); startHold(btn.dataset.hold, btn); setTimeout(() => endHold(true), 250); return; }
+    endHold(true);
+  });
+  ["pointercancel","lostpointercapture"].forEach(t => btn.addEventListener(t, () => { cancelPending(); endHold(true); }));
   btn.addEventListener("contextmenu", e => e.preventDefault());
 });
 document.addEventListener("visibilitychange", () => {

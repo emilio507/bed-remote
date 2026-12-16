@@ -404,6 +404,13 @@ class Bed {
         const c = await gap.getCharacteristic("gap.device_name");
         if (c.properties.write || c.properties.writeWithoutResponse) this.nameChr = c;
         this.log(this.nameChr ? "rename: available" : "rename: device name is read-only");
+        try { this.baseName = new TextDecoder().decode(await c.readValue()); this.info.name = this.baseName; this.log(`rename: base reports name "${this.baseName}"`); } catch {}
+        // Re-apply a name you saved earlier if the base lost it (e.g. after a power outage)
+        const want = store.get("basename_" + this.slot, "");
+        if (this.nameChr && want && this.baseName !== want){
+          try { await c.writeValue(new TextEncoder().encode(want)); this.baseName = want; this.info.name = want; this.log(`rename: re-applied "${want}"`); }
+          catch(e){ this.log("rename: re-apply failed: " + e.message); }
+        }
       } catch(e){ this.log("rename: not available (" + e.message + ")"); }
       try { await server.getPrimaryService(0xfe59); this.info.updates = "Over Bluetooth (signed)"; } catch { this.info.updates = ""; }
       this.log(`device "${name}" mfr="${mfr}" model="${model}" fw="${fw}" hw="${hw}" sw="${sw}"`);
@@ -635,7 +642,7 @@ const ui = {
     el.innerHTML = `<h2 style="margin:10px 0 4px">Rename base</h2>
       <p class="muted" style="margin:0 0 6px">Changes the Bluetooth name every phone sees. It may reset after a power outage.</p>` +
       can.map(b => `<div class="row" style="display:flex;gap:8px;margin-bottom:8px">
-        <input data-rn="${b.slot}" maxlength="20" value="${(b.device.name||"").replace(/"/g,"&quot;")}" style="flex:1;min-width:0;background:var(--card2);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;user-select:text;-webkit-user-select:text">
+        <input data-rn="${b.slot}" maxlength="20" value="${(b.baseName || b.device.name || "").replace(/"/g,"&quot;")}" style="flex:1;min-width:0;background:var(--card2);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;user-select:text;-webkit-user-select:text">
         <button class="small" data-rnb="${b.slot}">Save</button></div>`).join("");
     can.forEach(b => $(`[data-rnb="${b.slot}"]`).addEventListener("click", async e => {
       const v = $(`[data-rn="${b.slot}"]`).value.trim().replace(/[^\x20-\x7E]/g, "").slice(0, 20);
@@ -646,6 +653,7 @@ const ui = {
         let back = "";
         try { back = new TextDecoder().decode(await b.nameChr.readValue()); } catch {}
         b.log(`rename: base now reports "${back || "(unreadable)"}"`);
+        if (back === v){ b.baseName = v; b.info && (b.info.name = v); store.set("basename_" + b.slot, v); ui.renderInfo(); }
         e.target.textContent = back === v ? "Saved ✓" : "Not kept";
       }
       catch(err){ b.log("rename failed: " + err.message); e.target.textContent = "Failed"; }

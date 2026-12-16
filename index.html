@@ -77,6 +77,9 @@
   .stopbar { position:fixed; left:0; right:0; bottom:0; z-index:6; padding:10px 12px calc(10px + env(safe-area-inset-bottom)); background:linear-gradient(transparent, var(--bg) 30%); }
   .stopbar button { display:block; width:100%; max-width:536px; margin:0 auto; background:var(--bad); border-color:var(--bad); color:#fff; font-size:18px; padding:16px; border-radius:14px; }
 
+  .lab { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; margin:6px 0 12px; }
+  .lab button { padding:9px 2px; font:600 11px ui-monospace,Menlo,monospace; }
+  .lab button.done { opacity:.45; }
   #effects button.on { background:var(--acc); color:var(--accd); border-color:var(--acc); }
   .swatches { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:10px; margin-top:6px; }
   .swatches button { aspect-ratio:1; padding:0; border-radius:50%; border:2px solid var(--line); }
@@ -257,6 +260,14 @@
   <label class="switch"><span>Vibrate on press</span><input type="checkbox" id="haptics" checked></label>
   <div id="bedInfo" style="margin:4px 0 10px"></div>
   <div id="variantPickers"></div>
+  <details style="margin-top:8px" id="lab">
+    <summary>Light lab (experimental)</summary>
+    <p class="muted" style="margin:8px 0">Looks for hidden light modes. Each button sends one untested light command to the <b>selected bed</b> (Left or Right). Turn the light on first, tap one at a time, watch the lights for a few seconds, and note which buttons do anything. Only light commands are sent, so the bed won't move.</p>
+    <button class="small" id="labReset" style="width:100%;margin-bottom:10px">Reset light to my color</button>
+    <div id="labA"></div>
+    <div id="labB"></div>
+    <p class="muted" style="margin:8px 0 0">Tapped buttons turn dim. Every tap is written to the debug log as "LAB …".</p>
+  </details>
   <details style="margin-top:8px">
     <summary>Debug log</summary>
     <div class="grid2" style="margin-top:8px">
@@ -869,6 +880,33 @@ function stopFx(restore = true){
 $$("#effects button").forEach(btn => btn.addEventListener("click", () => {
   buzz(); if (fx?.name === btn.dataset.fx) stopFx(); else startFx(btn.dataset.fx);
 }));
+// ---------- Light lab ----------
+// A: unexplained sub-commands of the 5A E0 04 [sub] [v] 00 00 A5 family (00 = brightness, 02 = color,
+//    06 = massage intensity, 07 = massage timer are known and skipped).
+// B: unexplained keys in the light range of category 30 (71 toggle, 73 on, 74 off are known).
+(function buildLab(){
+  const A = [];
+  for (const sub of [0x01,0x03,0x04,0x05,0x08,0x09]) for (const v of [0,1,2,3]) A.push({ label:`${sub.toString(16).padStart(2,"0").toUpperCase()}·${v}`, bytes:[0x5A,0xE0,0x04,sub,v,0x00,0x00,0xA5] });
+  const B = [0x70,0x72,0x75,0x76,0x77,0x78,0x79,0x7A,0x7B,0x7C,0x7D,0x7E].map(k => ({ label:"key "+k.toString(16).toUpperCase(), bytes:STAR.f(0x30, k) }));
+  const render = (id, title, list) => {
+    $(id).innerHTML = `<div class="muted" style="font-size:12px">${title}</div><div class="lab">` +
+      list.map((p, i) => `<button data-lab="${id}:${i}">${p.label}</button>`).join("") + "</div>";
+    $$(`${id} [data-lab]`).forEach(btn => btn.addEventListener("click", async () => {
+      const b = targets()[0]; if (!b) return;
+      if (target === "both" && connectedBeds().length > 1) { alertLab("Pick Left or Right first, so only one bed is tested."); return; }
+      const p = list[+btn.dataset.lab.split(":")[1]];
+      fx && stopFx(false);
+      b.log(`LAB ${p.label} → ${hex(Uint8Array.from(p.bytes))}`);
+      await b.write(p.bytes);
+      if (p.bytes[1] === 0x01) { await sleep(150); await b.write(STAR.f(0x30, 0x0F)); }
+      btn.classList.add("done"); buzz();
+    }));
+  };
+  const alertLab = msg => { const el = document.createElement("p"); el.className = "note warn"; el.textContent = msg; $("#labA").before(el); setTimeout(() => el.remove(), 3000); };
+  render("#labA", "Light settings (E0 04 sub·value)", A);
+  render("#labB", "Light keys", B);
+  $("#labReset").addEventListener("click", () => targets().forEach(b => { b.cmd("lightOn"); setTimeout(() => sendLightTo(b), 200); b.log("LAB reset"); }));
+})();
 $("#fxSpeed").addEventListener("input", e => $("#vFxSpeed").textContent = e.target.value);
 const sendMassageLive = throttle(sendMassage, 150);
 function showLight(){

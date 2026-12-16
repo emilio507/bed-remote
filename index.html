@@ -639,8 +639,15 @@ const ui = {
         <button class="small" data-rnb="${b.slot}">Save</button></div>`).join("");
     can.forEach(b => $(`[data-rnb="${b.slot}"]`).addEventListener("click", async e => {
       const v = $(`[data-rn="${b.slot}"]`).value.trim().replace(/[^\x20-\x7E]/g, "").slice(0, 20);
-      if (!v) return;
-      try { await b.nameChr.writeValue(new TextEncoder().encode(v)); b.log(`renamed base to "${v}"`); e.target.textContent = "Saved ✓"; }
+      if (!v) { b.log("rename: empty name, nothing sent"); return; }
+      b.log(`rename: writing "${v}"…`);
+      try {
+        await b.nameChr.writeValue(new TextEncoder().encode(v));
+        let back = "";
+        try { back = new TextDecoder().decode(await b.nameChr.readValue()); } catch {}
+        b.log(`rename: base now reports "${back || "(unreadable)"}"`);
+        e.target.textContent = back === v ? "Saved ✓" : "Not kept";
+      }
       catch(err){ b.log("rename failed: " + err.message); e.target.textContent = "Failed"; }
       setTimeout(() => e.target.textContent = "Save", 1800);
     }));

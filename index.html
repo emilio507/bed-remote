@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f1115">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="description" content="Free, open-source Bluetooth remote for adjustable bed bases. Works in your browser, no app or account needed.">
 <title>Bed Remote</title>
 <style>
@@ -1022,6 +1025,7 @@ $("#btnClearLog").addEventListener("click", () => { logLines.length = 0; $("#log
 })();
 
 ui.build(); ui.refresh();
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 setInterval(() => { const t = targets()[0]; if (t?.massage?.on) ui.showMassageState(t); }, 1000);
 (async function restore(){
   if (!navigator.bluetooth?.getDevices) return;

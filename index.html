@@ -581,6 +581,7 @@ const ui = {
         <div class="mini" data-mini="lumbar" hidden><span>Lumbar</span><div class="bar"><i data-b="lumbar"></i></div><span data-n="lumbar">–</span></div>
         <button class="small primary" data-act="connect">Connect</button>
         <button class="small" data-act="disconnect" hidden>Disconnect</button>
+        <button class="small ghost" data-act="pick" hidden>Choose base from list…</button>
       </div>`).join("");
     $("#variantPickers").innerHTML = beds.map(b => `
       <div class="switch" style="display:block">
@@ -604,6 +605,10 @@ const ui = {
           this.setMeta(b, /adapter|globally disabled|not available/i.test(m)
             ? "Bluetooth is blocked for this browser. Check the browser's Bluetooth / Nearby devices permission (in Brave, also brave://flags → Web Bluetooth)."
             : e.name === "NotFoundError" ? "No base selected." : m); b.log("connect: "+e.message); }
+      });
+      el.querySelector("[data-act=pick]").addEventListener("click", async () => {
+        try { b.userClosed = true; b.disconnect(); await b.pick(); }
+        catch(e){ b.busy = false; this.refresh(); this.setMeta(b, e.name === "NotFoundError" ? "No base selected." : e.message); b.log("pick: "+e.message); }
       });
       el.querySelector("[data-act=disconnect]").addEventListener("click", async () => { await b.stop(); setTimeout(() => b.disconnect(), 200); });
     });
@@ -683,6 +688,7 @@ const ui = {
       el.querySelector("[data-act=connect]").disabled = b.busy;
       el.querySelector("[data-act=connect]").textContent = b.device && !b.connected ? "Reconnect" : "Connect";
       el.querySelector("[data-act=disconnect]").hidden = !b.connected;
+      el.querySelector("[data-act=pick]").hidden = b.connected || !b.device;
       el.classList.toggle("sel", b.connected && targets().includes(b));
       if (b.connected) this.setMeta(b, `${shortName(b.device.name)} · ${VARIANTS[b.variant].label.replace(/^BOX\d+ /,'')}`);
       else if (!b.busy && b.device) this.setMeta(b, "Disconnected");

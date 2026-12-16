@@ -259,6 +259,7 @@
   <label class="switch"><span>Show all controls<br><span class="muted">Use this if a feature your bed has is missing.</span></span><input type="checkbox" id="showAll"></label>
   <label class="switch"><span>Vibrate on press</span><input type="checkbox" id="haptics" checked></label>
   <div id="bedInfo" style="margin:4px 0 10px"></div>
+  <div id="renamePickers"></div>
   <div id="variantPickers"></div>
   <details style="margin-top:8px" id="lab">
     <summary>Light lab (experimental)</summary>
@@ -372,7 +373,7 @@ class Bed {
   async pick(){
     const dev = await navigator.bluetooth.requestDevice({
       acceptAllDevices: true,
-      optionalServices: [NUS_SVC, OKIN_SVC, FFE5_SVC, "device_information"],
+      optionalServices: [NUS_SVC, OKIN_SVC, FFE5_SVC, "device_information", "generic_access", 0xfe59],
     });
     if (beds.some(b => b !== this && b.device?.id === dev.id)) throw new Error("That base is already connected on the other card.");
     this.device = dev; this.userClosed = false;
@@ -395,6 +396,15 @@ class Bed {
       } catch {}
       const name = this.device.name || "";
       this.info = { name, mfr, model, fw, hw, sw };
+      // Read-only probes: writable Device Name (for renaming) and whether a Nordic Secure DFU service exists.
+      // The DFU service is only detected, never written to (writing reboots the box into its bootloader).
+      this.nameChr = null;
+      try {
+        const gap = await server.getPrimaryService("generic_access");
+        const c = await gap.getCharacteristic("gap.device_name");
+        if (c.properties.write || c.properties.writeWithoutResponse) this.nameChr = c;
+      } catch {}
+      try { await server.getPrimaryService(0xfe59); this.info.updates = "Over Bluetooth (signed)"; } catch { this.info.updates = ""; }
       this.log(`device "${name}" mfr="${mfr}" model="${model}" fw="${fw}" hw="${hw}" sw="${sw}"`);
 
       this.svc = null; this.chars = {}; this.notifyChr = null;
@@ -610,11 +620,30 @@ const ui = {
       mass[b.slot].head = m.head; mass[b.slot].foot = m.foot; showMassage();
     }
   },
+  renderRename(){
+    const el = $("#renamePickers");
+    const can = beds.filter(b => b.connected && b.nameChr);
+    if (!can.length){ el.innerHTML = ""; return; }
+    if (el.dataset.k === can.map(b => b.slot + b.device.id).join()) return;   // don't rebuild while typing
+    el.dataset.k = can.map(b => b.slot + b.device.id).join();
+    el.innerHTML = `<h2 style="margin:10px 0 4px">Rename base</h2>
+      <p class="muted" style="margin:0 0 6px">Changes the Bluetooth name every phone sees. It may reset after a power outage.</p>` +
+      can.map(b => `<div class="row" style="display:flex;gap:8px;margin-bottom:8px">
+        <input data-rn="${b.slot}" maxlength="20" value="${(b.device.name||"").replace(/"/g,"&quot;")}" style="flex:1;min-width:0;background:var(--card2);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;user-select:text;-webkit-user-select:text">
+        <button class="small" data-rnb="${b.slot}">Save</button></div>`).join("");
+    can.forEach(b => $(`[data-rnb="${b.slot}"]`).addEventListener("click", async e => {
+      const v = $(`[data-rn="${b.slot}"]`).value.trim().replace(/[^\x20-\x7E]/g, "").slice(0, 20);
+      if (!v) return;
+      try { await b.nameChr.writeValue(new TextEncoder().encode(v)); b.log(`renamed base to "${v}"`); e.target.textContent = "Saved ✓"; }
+      catch(err){ b.log("rename failed: " + err.message); e.target.textContent = "Failed"; }
+      setTimeout(() => e.target.textContent = "Save", 1800);
+    }));
+  },
   renderInfo(){
     const have = beds.filter(b => b.info);
     if (!have.length){ $("#bedInfo").innerHTML = ""; return; }
     const esc = v => String(v || "—").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-    const rows = [["Device","name"],["Maker","mfr"],["Model","model"],["Firmware","fw"],["Software","sw"],["Hardware","hw"],["Light","light"]]
+    const rows = [["Device","name"],["Maker","mfr"],["Model","model"],["Firmware","fw"],["Software","sw"],["Hardware","hw"],["Light","light"],["Updates","updates"]]
       .filter(([, k]) => have.some(b => b.info[k]));
     const differs = k => have.length === 2 && have[0].info[k] && have[1].info[k] && have[0].info[k] !== have[1].info[k];
     $("#bedInfo").innerHTML = `<h2 style="margin:6px 0 4px">Bed info</h2><table class="info">
@@ -684,6 +713,7 @@ const ui = {
     $("#howto").hidden = conn.length > 0;
     $("#browserNote").hidden = conn.length > 0;
     this.renderInfo();
+    this.renderRename();
     this.fillSliders(displayBed());
     if (typeof showLight === "function") { showLight(); showMassage(); }
     const t0 = targets()[0]; if (t0) this.showMassageState(t0); else $("#massageState").textContent = "Off";

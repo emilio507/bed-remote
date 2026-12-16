@@ -403,7 +403,8 @@ class Bed {
         const gap = await server.getPrimaryService("generic_access");
         const c = await gap.getCharacteristic("gap.device_name");
         if (c.properties.write || c.properties.writeWithoutResponse) this.nameChr = c;
-      } catch {}
+        this.log(this.nameChr ? "rename: available" : "rename: device name is read-only");
+      } catch(e){ this.log("rename: not available (" + e.message + ")"); }
       try { await server.getPrimaryService(0xfe59); this.info.updates = "Over Bluetooth (signed)"; } catch { this.info.updates = ""; }
       this.log(`device "${name}" mfr="${mfr}" model="${model}" fw="${fw}" hw="${hw}" sw="${sw}"`);
 

@@ -77,6 +77,7 @@
   .stopbar { position:fixed; left:0; right:0; bottom:0; z-index:6; padding:10px 12px calc(10px + env(safe-area-inset-bottom)); background:linear-gradient(transparent, var(--bg) 30%); }
   .stopbar button { display:block; width:100%; max-width:536px; margin:0 auto; background:var(--bad); border-color:var(--bad); color:#fff; font-size:18px; padding:16px; border-radius:14px; }
 
+  #effects button.on { background:var(--acc); color:var(--accd); border-color:var(--acc); }
   .swatches { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:10px; margin-top:6px; }
   .swatches button { aspect-ratio:1; padding:0; border-radius:50%; border:2px solid var(--line); }
   .swatches button.on { border-color:var(--fg); box-shadow:0 0 0 2px var(--acc); }
@@ -226,6 +227,19 @@
         <h2>Brightness</h2>
         <div class="pos"><span>Dim</span><input type="range" min="1" max="100" value="100" id="bright"><b id="vBright">100%</b></div>
         <label class="switch" data-feat="rgb"><span>Smooth dimming<br><span class="muted">Dims through the color for 100 steps. Turn off to use the bed's 6 built-in levels.</span></span><input type="checkbox" id="fineDim"></label>
+      </div>
+      <div data-feat="rgb" style="margin-top:12px">
+        <h2>Effects</h2>
+        <div class="grid3" id="effects">
+          <button data-fx="rainbow">Rainbow</button>
+          <button data-fx="fade">Color fade</button>
+          <button data-fx="breathe">Breathe</button>
+          <button data-fx="candle">Candle</button>
+          <button data-fx="ocean">Ocean</button>
+          <button data-fx="party">Party</button>
+        </div>
+        <div class="pos" style="margin-top:12px"><span>Speed</span><input type="range" min="1" max="10" value="4" id="fxSpeed"><b id="vFxSpeed">4</b></div>
+        <p class="muted" style="margin:0 0 14px">Effects run from this page, so keep it open and the screen on. Tap the effect again, pick a color, or tap Off to stop.</p>
       </div>
       <div data-feat="rgb" style="margin-top:12px">
         <h2>Color</h2>
@@ -748,7 +762,7 @@ $("#btnMatch").addEventListener("click", () => {
   ["head","foot","lumbar"].forEach((z, i) => setTimeout(() => { if (other.pos[z] !== undefined) me.setPosition(z, other.pos[z]); }, i*150));
 });
 
-$$("[data-cmd]").forEach(btn => btn.addEventListener("click", () => { buzz(); targets().forEach(b => b.cmd(btn.dataset.cmd)); }));
+$$("[data-cmd]").forEach(btn => btn.addEventListener("click", () => { buzz(); if (btn.dataset.cmd === "lightOff") stopFx(false); targets().forEach(b => b.cmd(btn.dataset.cmd)); }));
 $$("[data-timer]").forEach(btn => btn.addEventListener("click", () => targets().forEach(b => b.starRaw([0x5A,0xE0,0x04,0x07,+btn.dataset.timer,0x00,0x00,0xA5]))));
 // ---------- Massage intensity sliders (per bed) ----------
 // Combined intensity frame: 5A E0 04 06 [zone1] [zone2] 00 A5, levels 0-7 encoded as 0, 2..8.
@@ -813,6 +827,49 @@ function sendLightTo(b){
   if (b.has("rgb")) b.starRaw([0x5A,0xE0,0x04,0x02,...out,0xA5]);
 }
 const sendLightLive = throttle(sendLight, 120);
+
+// ---------- Light effects (run in the page, ~7 updates/s per bed) ----------
+function rgbOut(b, rgb, extra=1){
+  const L = lights[b.slot];
+  const scale = (L.fine ? Math.pow(L.pct / 100, 1.8) : 1) * extra;
+  return rgb.map(c => Math.max(0, Math.min(255, Math.round(c * scale))));
+}
+const mix = (a, c, t) => a.map((v, i) => v + (c[i] - v) * t);
+const FX = {
+  rainbow: (t) => hsvToRgb((t * 36) % 360),                                    // full hue wheel every 10 s at speed 1
+  fade:    (t) => { const cols = SWATCHES.map(s => s[1]).filter(c => c.join() !== "255,255,255");
+                    const k = (t * 0.25) % cols.length, i = Math.floor(k); return mix(cols[i], cols[(i+1) % cols.length], k - i); },
+  breathe: (t, b) => lights[b.slot].rgb.map(c => c * (0.08 + 0.92 * (0.5 - 0.5 * Math.cos(t * 1.2)))),
+  candle:  () => { const f = 0.55 + Math.random() * 0.45; return [255 * f, 95 * f * (0.8 + Math.random() * 0.2), 12 * f]; },
+  ocean:   (t) => mix([0, 40, 255], [0, 220, 200], 0.5 - 0.5 * Math.cos(t * 0.7)),
+  party:   (t) => hsvToRgb((Math.floor(t * 1.5) * 137) % 360),
+};
+let fx = null;
+function startFx(name){
+  stopFx(false);
+  const speed = () => +$("#fxSpeed").value / 4;           // 4 = normal
+  let clock = 0, last = performance.now();
+  // make sure the light is on at the right hardware level before animating
+  targets().forEach(b => { b.cmd("lightOn"); b.starRaw([0x5A,0xE0,0x04,0x00,lights[b.slot].fine ? 6 : Math.max(1, Math.ceil(lights[b.slot].pct/100*6)),0x00,0x00,0xA5]); });
+  const tg = targets();
+  fx = { name, tg, id: setInterval(() => {
+    const now = performance.now(); clock += (now - last) / 1000 * speed(); last = now;
+    tg.forEach(b => { if (b.connected) b.starRaw([0x5A,0xE0,0x04,0x02,...rgbOut(b, FX[name](clock, b)),0xA5]); });
+    const c = FX[name](clock, tg[0]).map(Math.round); $("#lightPreview").style.background = toHex(c);
+  }, 140) };
+  $$("#effects button").forEach(x => x.classList.toggle("on", x.dataset.fx === name));
+}
+function stopFx(restore = true){
+  if (!fx) return;
+  clearInterval(fx.id); const tg = fx.tg; fx = null;
+  $$("#effects button").forEach(x => x.classList.remove("on"));
+  if (restore) tg.forEach(b => b.connected && sendLightTo(b));
+  showLight();
+}
+$$("#effects button").forEach(btn => btn.addEventListener("click", () => {
+  buzz(); if (fx?.name === btn.dataset.fx) stopFx(); else startFx(btn.dataset.fx);
+}));
+$("#fxSpeed").addEventListener("input", e => $("#vFxSpeed").textContent = e.target.value);
 const sendMassageLive = throttle(sendMassage, 150);
 function showLight(){
   const light = curLight();
@@ -825,9 +882,9 @@ function showLight(){
 }
 $("#swatches").innerHTML = SWATCHES.map(([n, c]) => `<button title="${n}" aria-label="${n}" data-rgb="${c.join(",")}" style="background:${toHex(c)}"></button>`).join("");
 $$("#swatches button").forEach(btn => btn.addEventListener("click", () => {
-  const c = btn.dataset.rgb.split(",").map(Number); editLight(L => L.rgb = c); buzz(); showLight(); sendLight();
+  stopFx(false); const c = btn.dataset.rgb.split(",").map(Number); editLight(L => L.rgb = c); buzz(); showLight(); sendLight();
 }));
-$("#hue").addEventListener("input", e => { const c = hsvToRgb(+e.target.value); editLight(L => L.rgb = c); showLight(); sendLightLive(); });
+$("#hue").addEventListener("input", e => { stopFx(false); const c = hsvToRgb(+e.target.value); editLight(L => L.rgb = c); showLight(); sendLightLive(); });
 $("#hue").addEventListener("change", () => sendLightLive.flush());
 $("#color").addEventListener("input", e => {
   const h = e.target.value, c = [1,3,5].map(i => parseInt(h.slice(i,i+2),16)); editLight(L => L.rgb = c); showLight(); sendLightLive();

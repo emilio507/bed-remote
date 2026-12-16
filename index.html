@@ -262,7 +262,7 @@
   <div id="variantPickers"></div>
   <details style="margin-top:8px" id="lab">
     <summary>Light lab (experimental)</summary>
-    <p class="muted" style="margin:8px 0">Looks for hidden light modes. Each button sends one untested light command to the <b>selected bed</b> (Left or Right). Turn the light on first, tap one at a time, watch the lights for a few seconds, and note which buttons do anything. Only light commands are sent, so the bed won't move.</p>
+    <p class="muted" style="margin:8px 0">Looks for hidden light modes. Each button sends one untested light command to the <b>selected bed</b> (Left or Right). Turn the light on first, tap one at a time, watch the lights for a few seconds, and note which buttons do anything. Nothing here moves the bed, but the massage patterns do vibrate it.</p>
     <button class="small" id="labReset" style="width:100%;margin-bottom:10px">Reset light to my color</button>
     <div id="labA"></div>
     <div id="labB"></div>
@@ -472,6 +472,7 @@ class Bed {
       const dec = v => v === 0 ? 0 : Math.max(0, Math.min(7, v - 1));
       this.massage = { on: secs > 0, secs, pattern: d[6] & 0x0F, foot: dec(d[7] & 0x0F), head: dec(d[7] >> 4) };
       this.massageAt = Date.now();
+      if (d.length >= 19) { this.lightState = { preset: d[14] & 0x0F, rgb: [d[16], d[17], d[18]] }; this.info && (this.info.light = `preset ${this.lightState.preset} · #${this.lightState.rgb.map(x => x.toString(16).padStart(2,'0')).join('').toUpperCase()}`); ui.renderInfo(); }
       ui.showMassageState(this);
       return;
     }
@@ -613,7 +614,7 @@ const ui = {
     const have = beds.filter(b => b.info);
     if (!have.length){ $("#bedInfo").innerHTML = ""; return; }
     const esc = v => String(v || "—").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-    const rows = [["Device","name"],["Maker","mfr"],["Model","model"],["Firmware","fw"],["Software","sw"],["Hardware","hw"]]
+    const rows = [["Device","name"],["Maker","mfr"],["Model","model"],["Firmware","fw"],["Software","sw"],["Hardware","hw"],["Light","light"]]
       .filter(([, k]) => have.some(b => b.info[k]));
     const differs = k => have.length === 2 && have[0].info[k] && have[1].info[k] && have[0].info[k] !== have[1].info[k];
     $("#bedInfo").innerHTML = `<h2 style="margin:6px 0 4px">Bed info</h2><table class="info">
@@ -885,9 +886,13 @@ $$("#effects button").forEach(btn => btn.addEventListener("click", () => {
 //    06 = massage intensity, 07 = massage timer are known and skipped).
 // B: unexplained keys in the light range of category 30 (71 toggle, 73 on, 74 off are known).
 (function buildLab(){
+  // Findings so far (Star25): E0 04 01 [n] = light color preset n (status byte 14 low nibble = n, bytes 16-18 = RGB);
+  // keys 70/75/76/79/7A = presets red/orange/yellow/green/white; E0 04 03/04 = massage zone intensity; 05 = massage pattern;
+  // 08/09 and keys 77/78/7B-7E: no response. Next: presets 6-15 (possible built-in effects) and massage patterns.
   const A = [];
-  for (const sub of [0x01,0x03,0x04,0x05,0x08,0x09]) for (const v of [0,1,2,3]) A.push({ label:`${sub.toString(16).padStart(2,"0").toUpperCase()}·${v}`, bytes:[0x5A,0xE0,0x04,sub,v,0x00,0x00,0xA5] });
-  const B = [0x70,0x72,0x75,0x76,0x77,0x78,0x79,0x7A,0x7B,0x7C,0x7D,0x7E].map(k => ({ label:"key "+k.toString(16).toUpperCase(), bytes:STAR.f(0x30, k) }));
+  for (let v = 0; v <= 15; v++) A.push({ label:`preset ${v}`, bytes:[0x5A,0xE0,0x04,0x01,v,0x00,0x00,0xA5] });
+  const B = [];
+  for (let v = 0; v <= 9; v++) B.push({ label:`pattern ${v}`, bytes:[0x5A,0xE0,0x04,0x05,v,0x00,0x00,0xA5] });
   const render = (id, title, list) => {
     $(id).innerHTML = `<div class="muted" style="font-size:12px">${title}</div><div class="lab">` +
       list.map((p, i) => `<button data-lab="${id}:${i}">${p.label}</button>`).join("") + "</div>";
@@ -898,13 +903,12 @@ $$("#effects button").forEach(btn => btn.addEventListener("click", () => {
       fx && stopFx(false);
       b.log(`LAB ${p.label} → ${hex(Uint8Array.from(p.bytes))}`);
       await b.write(p.bytes);
-      if (p.bytes[1] === 0x01) { await sleep(150); await b.write(STAR.f(0x30, 0x0F)); }
       btn.classList.add("done"); buzz();
     }));
   };
   const alertLab = msg => { const el = document.createElement("p"); el.className = "note warn"; el.textContent = msg; $("#labA").before(el); setTimeout(() => el.remove(), 3000); };
-  render("#labA", "Light settings (E0 04 sub·value)", A);
-  render("#labB", "Light keys", B);
+  render("#labA", "Light presets — watch for anything that animates (fades, cycles, flashes)", A);
+  render("#labB", "Massage patterns — these vibrate the bed; tap Off on the Massage tab when done", B);
   $("#labReset").addEventListener("click", () => targets().forEach(b => { b.cmd("lightOn"); setTimeout(() => sendLightTo(b), 200); b.log("LAB reset"); }));
 })();
 $("#fxSpeed").addEventListener("input", e => $("#vFxSpeed").textContent = e.target.value);
